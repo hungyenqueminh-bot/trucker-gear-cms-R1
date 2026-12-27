@@ -3,7 +3,7 @@ const $=id=>document.getElementById(id);
 let password='',catalog=null,revision='',busy=false,editingId=null,previewUrls=new Map(),settingsDirty=false;
 const imageKeys=['hero','peterbilt','kenworth'];
 const editor=$('editor');
-let gallery=[],galleryUrls=[],uploadedVideo='';
+let gallery=[],galleryUrls=[],uploadedVideo='',galleryDrag=null;
 const VIDEO_CHUNK=2*1024*1024,VIDEO_MAX=15*1024*1024;
 function message(id,text='',error=false){
  const node=$(id);node.textContent=text;node.hidden=!text;node.classList.toggle('error',error);
@@ -12,6 +12,8 @@ function text(tag,value,cls){const n=document.createElement(tag);n.textContent=v
 function action(label,fn,cls='action',title=''){const b=text('button',label,cls);b.type='button';if(title)b.title=title;b.addEventListener('click',fn);return b}
 function setBusy(value){
  busy=value;
+ if(value)clearGalleryDrag();
+ for(const card of $('galleryEditor').children)card.draggable=!value&&gallery.length>1;
  document.querySelectorAll('button').forEach(b=>b.disabled=value);
  for(const d of [editor,$('articleEditor')])d?.querySelectorAll('input,textarea,select').forEach(el=>el.disabled=value);
 }
@@ -133,24 +135,78 @@ function openEditor(item=null){
  uploadedVideo=item?.video||'';
  $('videoMode').value=item?.video?'upload':item?.youtubeId?'youtube':'none';
  $('youtubeReview').value=item?.youtubeId?'https://www.youtube.com/watch?v='+item.youtubeId:'';
- message('uploadProgress');renderGallery();renderVideoMode();
+ $('galleryReorderStatus').textContent='';message('uploadProgress');renderGallery();renderVideoMode();
 
  editor.showModal();
 }
 $('add').addEventListener('click',()=>openEditor());
 function releaseGalleryUrls(){for(const u of galleryUrls)URL.revokeObjectURL(u);galleryUrls=[]}
+// Reordering is local until the product form is saved. Track the item by
+// identity to avoid moving a stale index after a gallery edit.
+function clearGalleryDrag(){
+ if(!galleryDrag)return;
+ galleryDrag.card.classList.remove('is-dragging');
+ galleryDrag.target?.classList.remove('is-drop-target');
+ galleryDrag=null;
+}
+function moveGalleryImage(from,to){
+ if(busy||!Number.isInteger(from)||!Number.isInteger(to)||from<0||to<0||from>=gallery.length||to>=gallery.length||from===to)return false;
+ const [item]=gallery.splice(from,1);
+ gallery.splice(to,0,item);
+ renderGallery();
+ $('galleryReorderStatus').textContent=to===0?'Đã chuyển ảnh '+(from+1)+' thành ảnh bìa.':'Đã chuyển ảnh '+(from+1)+' tới vị trí '+(to+1)+'.';
+ return true;
+}
+function enableGalleryDrag(card,item){
+ card.draggable=!busy&&gallery.length>1;
+ card.addEventListener('dragstart',e=>{
+  if(busy||gallery.length<2||!gallery.includes(item)||!e.dataTransfer){e.preventDefault();return}
+  clearGalleryDrag();
+  galleryDrag={item,card,target:null};
+  e.dataTransfer.effectAllowed='move';
+  // Firefox requires drag data. Never use this string to identify the item.
+  e.dataTransfer.setData('text/plain','Reorder gallery image');
+  card.classList.add('is-dragging');
+ });
+ card.addEventListener('dragover',e=>{
+  if(busy||!galleryDrag||!gallery.includes(item)||!gallery.includes(galleryDrag.item))return;
+  e.preventDefault();
+  e.dataTransfer.dropEffect=galleryDrag.item===item?'none':'move';
+  if(galleryDrag.target!==card){
+   galleryDrag.target?.classList.remove('is-drop-target');
+   galleryDrag.target=null;
+  }
+  if(galleryDrag.item!==item){galleryDrag.target=card;card.classList.add('is-drop-target')}
+ });
+ card.addEventListener('dragleave',e=>{
+  if(galleryDrag?.target===card&&(!e.relatedTarget||!card.contains(e.relatedTarget))){
+   card.classList.remove('is-drop-target');galleryDrag.target=null;
+  }
+ });
+ card.addEventListener('drop',e=>{
+  if(!galleryDrag)return;
+  e.preventDefault();
+  const from=gallery.indexOf(galleryDrag.item),to=gallery.indexOf(item);
+  clearGalleryDrag();
+  moveGalleryImage(from,to);
+ });
+ card.addEventListener('dragend',()=>{if(galleryDrag?.card===card)clearGalleryDrag()});
+}
 function renderGallery(){
- releaseGalleryUrls();
+ clearGalleryDrag();releaseGalleryUrls();
  const list=$('galleryEditor');list.replaceChildren();$('galleryCount').textContent=gallery.length+' / 8';
  $('imageFile').disabled=busy||gallery.length>=8;
  for(const [i,item] of gallery.entries()){
   const card=document.createElement('div');card.className='gallery-entry';
-  const img=document.createElement('img');img.alt='Ảnh '+(i+1);
+  const img=document.createElement('img');img.alt='Ảnh '+(i+1);img.draggable=false;
   if(item.file){const uri=URL.createObjectURL(item.file);galleryUrls.push(uri);img.src=uri}else img.src=item.path;
   const label=text('div',i===0?'ẢNH BÌA':('Ảnh '+(i+1)),'gallery-label');
+  const grip=text('span','⠿','gallery-grip');grip.setAttribute('aria-hidden','true');label.append(grip);
+  card.title='Giữ chuột và kéo ảnh đến vị trí mong muốn';
+  enableGalleryDrag(card,item);
   const ops=document.createElement('div');ops.className='gallery-ops';
-  const left=action('←',()=>{if(busy||i===0)return;[gallery[i-1],gallery[i]]=[gallery[i],gallery[i-1]];renderGallery()},'action','Chuyển ảnh về trước');
-  const right=action('→',()=>{if(busy||i===gallery.length-1)return;[gallery[i+1],gallery[i]]=[gallery[i],gallery[i+1]];renderGallery()},'action','Chuyển ảnh về sau');
+  const left=action('←',()=>moveGalleryImage(i,i-1),'action','Chuyển ảnh về trước');
+  const right=action('→',()=>moveGalleryImage(i,i+1),'action','Chuyển ảnh về sau');
   left.disabled=busy||i===0;right.disabled=busy||i===gallery.length-1;
   const remove=action('Xóa',()=>{if(!busy){gallery.splice(i,1);renderGallery()}},'action del');remove.disabled=busy;
   ops.append(left,right,remove);card.append(img,label,ops);list.append(card);
@@ -196,7 +252,7 @@ async function uploadVideo(file){
 function closeEditor(){if(!busy)editor.close()}
 $('closeEditor').addEventListener('click',closeEditor);$('cancelEditor').addEventListener('click',closeEditor);
 editor.addEventListener('cancel',e=>{if(busy)e.preventDefault()});
-editor.addEventListener('close',()=>{releaseGalleryUrls();gallery=[];uploadedVideo='';$('galleryEditor').replaceChildren();$('videoFile').value='';message('uploadProgress')});
+editor.addEventListener('close',()=>{clearGalleryDrag();releaseGalleryUrls();gallery=[];uploadedVideo='';$('galleryEditor').replaceChildren();$('videoFile').value='';message('uploadProgress')});
 async function upload(file){
  if(!['image/jpeg','image/png','image/webp'].includes(file.type))throw Error('Chỉ nhận JPG, PNG hoặc WebP.');
  if(file.size>20*1024*1024)throw Error('Ảnh gốc quá 20 MB. Vui lòng chọn ảnh nhỏ hơn.');

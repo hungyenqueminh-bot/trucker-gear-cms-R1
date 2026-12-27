@@ -30,3 +30,16 @@ dialog{border:0;padding:0;border-radius:8px;max-width:680px;width:calc(100% - 32
 #articleCharCount{white-space:nowrap;color:var(--accent-dark);font-weight:700}
 #articleBody{font-size:14px;line-height:1.65;min-height:250px}
 .article-thumb{width:90px;height:58px}
+
+/* Drag and drop: only gallery cards, no external uploads via a drop. */
+.gallery-entry{position:relative}
+.gallery-entry[draggable="true"]{cursor:grab;user-select:none;-webkit-user-select:none}
+.gallery-entry[draggable="true"] img{-webkit-user-drag:none}
+.gallery-entry .gallery-ops button{cursor:pointer}
+.gallery-entry .gallery-ops button:disabled{cursor:not-allowed}
+.gallery-entry.is-dragging{opacity:.5;cursor:grabbing}
+.gallery-entry.is-drop-target{outline:3px solid #b45c2b;outline-offset:-3px;box-shadow:0 0 0 2px #b45c2b33}
+.gallery-entry.is-drop-target::after{content:"Thả tại đây";position:absolute;top:6px;left:6px;right:6px;text-align:center;background:#9b4b23;color:#fff;border-radius:3px;font-size:11px;font-weight:700;padding:6px 3px;pointer-events:none}
+.gallery-grip{display:inline-block;float:right;color:#797366;font-size:12px;letter-spacing:1px}
+.gallery-entry[draggable="false"] .gallery-grip{opacity:.35}
+.gallery-reorder-status{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}

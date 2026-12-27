@@ -6,8 +6,8 @@
 <meta name="robots" content="noindex,nofollow">
 <meta name="theme-color" content="#20211e">
 <title>Quản trị | Trucker Gear</title>
-<link rel="stylesheet" href="admin.css">
-<script src="admin.js" defer></script>
+<link rel="stylesheet" href="admin.css?v=drag1">
+<script src="admin.js?v=drag1" defer></script>
 <script src="rig-admin.js" defer></script>
 </head>
 <body>
@@ -79,9 +79,11 @@
 <label for="query">Từ khóa tìm kiếm dự phòng</label><input id="query" maxlength="200" placeholder="heavy duty truck jump starter">
 <div class="media-panel">
 <div class="media-heading"><h3>Ảnh sản phẩm *</h3><span id="galleryCount">0 / 8</span></div>
+<p class="hint">Giữ chuột trên ảnh, kéo rồi thả vào vị trí muốn đổi. Ảnh ở vị trí đầu tiên sẽ là ảnh bìa.</p>
 <div id="galleryEditor" class="gallery-editor"></div>
+<div id="galleryReorderStatus" class="gallery-reorder-status" role="status" aria-live="polite"></div>
 <label for="imageFile">Thêm ảnh từ máy tính</label><input type="file" id="imageFile" accept="image/jpeg,image/png,image/webp" multiple>
-<p class="hint">Chọn 1–8 ảnh (tính cả ảnh chính). Ảnh đầu tiên là ảnh bìa trên trang chủ. Dùng mũi tên để đổi vị trí, nút Xóa để bỏ ảnh. JPG, PNG, WebP; hệ thống nén ảnh lớn.</p>
+<p class="hint">Chọn 1–8 ảnh (tính cả ảnh chính). Ảnh đầu tiên là ảnh bìa trên trang chủ. Có thể dùng nút mũi tên để đổi vị trí hoặc nút Xóa để bỏ ảnh. JPG, PNG, WebP; hệ thống nén ảnh lớn.</p>
 </div>
 <div class="media-panel">
 <h3>Video review (không bắt buộc)</h3>
