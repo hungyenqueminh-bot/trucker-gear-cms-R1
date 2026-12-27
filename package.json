@@ -1,6 +1,6 @@
 {
   "name": "trucker-gear-cms",
-  "version": "4.1.0",
+  "version": "5.0.0",
   "private": true,
   "type": "module",
   "scripts": {"test":"node --test tests/*.test.mjs"},

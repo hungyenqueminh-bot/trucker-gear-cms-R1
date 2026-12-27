@@ -101,14 +101,22 @@ export async function catalogHandler(req,store,password){
  const current=await snapshot(store);
  if(!body||body.revision!==current.revision)return err('Dữ liệu đã thay đổi ở nơi khác. Hãy tải lại trang trước khi lưu.',409);
  let catalog;try{catalog=validateCatalog(body.catalog)}catch(e){return err(e.message)}
- // Confirm all uploaded image references exist before publishing the catalog.
- const images=new Set([catalog.settings.hero,catalog.settings.peterbilt,catalog.settings.kenworth,...catalog.products.flatMap(p=>p.images)]);
- for(const img of images){
+ // Existing references were already committed; re-check newly introduced
+ // references in bounded parallel groups. Keeps bulk writes proportional to
+ // the imported batch size rather than the entire historical catalog.
+ const imageRefs=c=>new Set([c.settings.hero,c.settings.peterbilt,c.settings.kenworth,...c.products.flatMap(p=>p.images??[p.image])]);
+ const previousImages=imageRefs(current.catalog),previousVideos=new Set(current.catalog.products.map(p=>p.video).filter(Boolean));
+ const checks=[];
+ for(const img of imageRefs(catalog)){
   const match=IMAGE_PATTERN.exec(img);
-  if(match&&!(await store.getMetadata('images/'+match[1]+'.'+match[2],{consistency:'strong'})))return err('Một ảnh tải lên không còn tồn tại.');
+  if(match&&!previousImages.has(img))checks.push(async()=>await store.getMetadata('images/'+match[1]+'.'+match[2],{consistency:'strong'})?null:'Một ảnh tải lên không còn tồn tại.');
  }
  for(const p of catalog.products){
-  if(p.video){const id=VIDEO_PATH.exec(p.video)[1];if(!(await store.get(videoKey(id)+'/manifest',{type:'json',consistency:'strong'})))return err('Một video tải lên chưa hoàn tất.');}
+  if(p.video&&!previousVideos.has(p.video)){const id=VIDEO_PATH.exec(p.video)[1];checks.push(async()=>await store.get(videoKey(id)+'/manifest',{type:'json',consistency:'strong'})?null:'Một video tải lên chưa hoàn tất.');}
+ }
+ for(let i=0;i<checks.length;i+=12){
+  const problems=await Promise.all(checks.slice(i,i+12).map(check=>check()));
+  const problem=problems.find(Boolean);if(problem)return err(problem);
  }
  const condition=current.revision==='seed'?{onlyIfNew:true}:{onlyIfMatch:current.revision};
  const result=await store.setJSON('catalog',catalog,condition);

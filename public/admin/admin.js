@@ -15,7 +15,7 @@ function setBusy(value){
  if(value)clearGalleryDrag();
  for(const card of $('galleryEditor').children)card.draggable=!value&&gallery.length>1;
  document.querySelectorAll('button').forEach(b=>b.disabled=value);
- for(const d of [editor,$('articleEditor')])d?.querySelectorAll('input,textarea,select').forEach(el=>el.disabled=value);
+ for(const d of [editor,$('articleEditor'),$('bulkDialog')])d?.querySelectorAll('input,textarea,select').forEach(el=>el.disabled=value);
 }
 function preview(inputId,previewId,fallback){
  const input=$(inputId),img=$(previewId);
@@ -76,7 +76,7 @@ function renderProducts(){
   const tr=document.createElement('tr');
   const td1=document.createElement('td'),wrap=document.createElement('div');wrap.className='product-name';
   const img=document.createElement('img');img.className='thumb';img.src=item.image;img.alt=item.alt;img.loading='lazy';
-  const name=document.createElement('div');name.append(text('strong',item.name),text('small',(item.images?.length||1)+' ảnh'+(item.video||item.youtubeId?' · Có video':'')),text('small',item.description.length>72?item.description.slice(0,72)+'…':item.description));wrap.append(img,name);td1.append(wrap);
+  const name=document.createElement('div');name.append(text('strong',item.name),text('small','SKU: '+item.id,'sku-label'),text('small',(item.images?.length||1)+' ảnh'+(item.video||item.youtubeId?' · Có video':'')),text('small',item.description.length>72?item.description.slice(0,72)+'…':item.description));wrap.append(img,name);td1.append(wrap);
   const category=text('td',item.category);
   const link=document.createElement('td');link.className='link-state';
   if(item.affiliateUrl){const a=text('a','Mở Amazon ↗');a.href=item.affiliateUrl;a.target='_blank';a.rel='noopener noreferrer';link.append(a)}
@@ -237,15 +237,15 @@ function getYoutubeId(value){
  if(!/^[A-Za-z0-9_-]{11}$/.test(id||''))throw Error('Link video YouTube không hợp lệ.');
  return id;
 }
-async function uploadVideo(file){
+async function uploadVideo(file,onProgress=msg=>message('uploadProgress',msg)){
  if(file.size>VIDEO_MAX||file.size<16)throw Error('Video MP4 phải nhỏ hơn hoặc bằng 15 MB.');
  if(file.type!=='video/mp4'&&!file.name.toLowerCase().endsWith('.mp4'))throw Error('Chỉ nhận file MP4.');
  const id=crypto.randomUUID(),parts=Math.ceil(file.size/VIDEO_CHUNK);
  for(let i=0;i<parts;i++){
-  message('uploadProgress','Đang tải video: '+Math.round(i/parts*100)+'%');
+  onProgress('Đang tải video: '+Math.round(i/parts*100)+'%');
   await api('/api/video-upload?id='+id+'&size='+file.size+'&part='+i,{method:'POST',headers:{'Content-Type':'application/octet-stream'},body:file.slice(i*VIDEO_CHUNK,(i+1)*VIDEO_CHUNK)});
  }
- message('uploadProgress','Đang hoàn tất video…');
+ onProgress('Đang hoàn tất video…');
  const r=await api('/api/video-upload?id='+id+'&size='+file.size+'&finish=1',{method:'POST'});return r.video;
 }
 
@@ -318,7 +318,7 @@ $('export').addEventListener('click',()=>{
  const blob=new Blob([JSON.stringify(catalog,null,2)],{type:'application/json'}),u=URL.createObjectURL(blob),a=document.createElement('a');
  a.href=u;a.download='trucker-gear-catalog-'+new Date().toISOString().slice(0,10)+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(u),1000);
 });
-window.addEventListener('beforeunload',e=>{if(settingsDirty||editor.open||$('articleEditor').open){e.preventDefault();e.returnValue=''}});
+window.addEventListener('beforeunload',e=>{if(settingsDirty||editor.open||$('articleEditor').open||$('bulkDialog')?.open){e.preventDefault();e.returnValue=''}});
 if(location.protocol==='file:'){
  $('loginBtn').disabled=true;message('loginError','Đây là bản mở từ máy tính. Cần triển khai Netlify Functions và đặt ADMIN_PASSWORD để quản trị online.',true);
 }

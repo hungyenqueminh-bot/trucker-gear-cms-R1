@@ -1,9 +1,11 @@
-# TRUCKER GEAR — American Edition + CMS v4
+# TRUCKER GEAR — American Edition + CMS v5
 
-**Đang dùng TRUCKER GEAR? Hãy đọc UPGRADE_V4_VI.md trước.** Không tạo app mới hoặc đặt lại dữ liệu.
+**Đang dùng TRUCKER GEAR? Hãy đọc UPGRADE_V5_VI.md trước.** Không tạo app mới hoặc đặt lại dữ liệu.
 
 
 ## 1. Những gì có trong bản này
+
+- **V5: Nhập hàng loạt sản phẩm trong Admin bằng Excel (.xlsx) và ZIP ảnh/video.** Xem trước, kiểm tra trùng, thêm/cập nhật theo SKU, lưu theo nhóm. Có file Excel mẫu để tải trực tiếp. Xem UPGRADE_V5_VI.md.
 
 - The Rigs Journal: bài viết theo hãng xe, trang đọc riêng, Admin quản lý nội dung, ảnh, nguồn, bản nháp và link Amazon.
 
@@ -76,6 +78,10 @@ Nhập ADMIN_PASSWORD. Lần đầu sẽ thấy sáu mục sản phẩm mẫu. K
 
 ## 3. Cách sử dụng hằng ngày
 
+### Nhập hàng loạt sản phẩm
+
+Chọn **Nhập Excel + ZIP** ở trang Sản phẩm. Tải mẫu, điền sheet Products, ghép ảnh theo thư mục, kiểm tra rồi nhập các dòng hợp lệ. Xem hướng dẫn chi tiết trong UPGRADE_V5_VI.md.
+
 ### Thêm sản phẩm
 
 1. Đăng nhập /admin/.
@@ -115,7 +121,7 @@ Link sản phẩm riêng được ưu tiên. Nếu để trống, nút dẫn đ�
 
 ## 5. Kiểm thử
 
-Đã chạy 17 kiểm thử Node với kho lưu trữ mô phỏng, bao gồm tương thích dữ liệu cũ, gallery, video, quyền truy cập và đường dẫn sản phẩm. Đã thử tải/đọc file MP4 thật qua API mô phỏng. Chưa kiểm thử với tài khoản Netlify hoặc CDN thật, cũng chưa xác minh trực quan qua trình duyệt trên môi trường này. Khi triển khai lần đầu, cần kiểm tra thực tế bằng cách đăng nhập, lưu một sản phẩm thử và mở trang công khai ở tab khác.
+Đã chạy 28 kiểm thử Node với kho lưu trữ mô phỏng và bổ sung kiểm tra luồng Excel/ZIP qua DOM/API mô phỏng. Chưa kiểm thử qua trình duyệt thật hoặc tài khoản Netlify/CDN thật; sau triển khai hãy nhập thử 2–5 sản phẩm ẩn trước khi đưa lên trang công khai. 
 
 Tài liệu chính thức: 
 https://docs.netlify.com/start/quickstarts/deploy-from-repository/

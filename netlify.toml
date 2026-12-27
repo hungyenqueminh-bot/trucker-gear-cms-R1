@@ -1,7 +1,7 @@
 [build]
   publish = "public"
   functions = "netlify/functions"
-  command = "node --check public/assets/storefront.js && node --check public/admin/admin.js && node --check public/assets/product.js && node --check public/assets/rigs.js && node --check public/admin/rig-admin.js && npm test"
+  command = "node --check public/assets/storefront.js && node --check public/admin/admin.js && node --check public/assets/product.js && node --check public/assets/rigs.js && node --check public/admin/rig-admin.js && node --check public/admin/bulk-core.js && node --check public/admin/bulk-admin.js && npm test"
 
 [build.environment]
   NODE_VERSION = "22"

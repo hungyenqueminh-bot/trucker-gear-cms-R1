@@ -6,9 +6,10 @@
 <meta name="robots" content="noindex,nofollow">
 <meta name="theme-color" content="#20211e">
 <title>Quản trị | Trucker Gear</title>
-<link rel="stylesheet" href="admin.css?v=drag1">
-<script src="admin.js?v=drag1" defer></script>
+<link rel="stylesheet" href="admin.css?v=5">
+<script src="admin.js?v=5" defer></script>
 <script src="rig-admin.js" defer></script>
+<script type="module" src="bulk-admin.js?v=5"></script>
 </head>
 <body>
 <header class="topbar"><a class="brand" href="../"><span class="mark">TG</span><span>TRUCKER<b>GEAR</b></span></a><a class="visit" href="../" target="_blank" rel="noopener">Mở website ↗</a><button class="secondary" id="logout" hidden>Đăng xuất</button></header>
@@ -39,7 +40,7 @@
 <div class="workspace">
 <div id="notice" class="message" role="status" hidden></div>
 <section id="productsPanel">
-<div class="section-header"><div><h1>Sản phẩm</h1><p>Quản lý sản phẩm đang giới thiệu đến khách hàng.</p></div><button class="primary" id="add">+ Thêm sản phẩm</button></div>
+<div class="section-header"><div><h1>Sản phẩm</h1><p>Quản lý sản phẩm đang giới thiệu đến khách hàng.</p></div><div class="product-header-actions"><button class="secondary" id="bulkOpen">Nhập Excel + ZIP</button><button class="primary" id="add">+ Thêm sản phẩm</button></div></div>
 <div class="metrics"><div><span id="total">0</span><small>Tổng sản phẩm</small></div><div><span id="live">0</span><small>Đang hiển thị</small></div><div><span id="hiddenCount">0</span><small>Đã ẩn</small></div></div>
 <div class="toolbar"><input type="search" id="search" placeholder="Tìm tên, danh mục…" aria-label="Tìm sản phẩm"><select id="categoryFilter" aria-label="Lọc danh mục"></select><button class="secondary" id="export">Xuất dữ liệu JSON</button></div>
 <div class="table-wrap"><table><thead><tr><th>Sản phẩm</th><th>Danh mục</th><th>Đường dẫn</th><th>Trạng thái</th><th>Thao tác</th></tr></thead><tbody id="productRows"></tbody></table><p class="empty" id="empty" hidden>Không có sản phẩm phù hợp.</p></div>
@@ -114,5 +115,27 @@
 </div>
 <div class="dialog-foot"><button type="button" class="secondary" id="cancelArticle">Hủy</button><button type="submit" class="primary" id="saveArticle">Lưu bài viết</button></div>
 </form></dialog>
+<dialog id="bulkDialog" aria-labelledby="bulkTitle">
+<div class="dialog-head"><div><h2 id="bulkTitle">Nhập hàng loạt sản phẩm</h2><p class="bulk-subtitle">Excel + ZIP ảnh và video</p></div><button type="button" class="close" id="bulkClose" aria-label="Đóng">×</button></div>
+<div class="dialog-body bulk-body">
+<div class="bulk-intro"><div><strong>1. Chuẩn bị dữ liệu</strong><p>Điền sheet Products; mỗi dòng là một sản phẩm. Tối đa 100 dòng mỗi lần và 250 sản phẩm trên website.</p></div><a class="secondary" href="templates/TRUCKER_GEAR_Bulk_Import.xlsx" download>Tải mẫu Excel ↓</a></div>
+<div class="bulk-files">
+<div class="bulk-file"><label for="bulkExcel">File Excel (.xlsx) *</label><input type="file" id="bulkExcel" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"><p class="hint">Tối đa 10 MB. Không đổi tên sheet Products hoặc tên cột. Dán URL thật, không dùng công thức.</p></div>
+<div class="bulk-file"><label for="bulkZip">File ZIP ảnh / MP4</label><input type="file" id="bulkZip" accept=".zip,application/zip,application/x-zip-compressed"><p class="hint">ZIP cần cho sản phẩm mới. Tối đa 250 MB (300 MB sau giải nén).</p></div>
+</div>
+<div class="bulk-example"><code>Images/GB50/01.jpg</code><code>Images/GB50/02.jpg</code><code>Images/GB50/review.mp4</code><p>Trong Excel: image_folder = GB50. Ảnh sắp theo tên file; ảnh đầu là ảnh bìa. Mỗi sản phẩm 1–8 ảnh. Dùng ảnh được phép sử dụng.</p></div>
+<label class="check"><input type="checkbox" id="bulkUpdate"> Cho phép cập nhật sản phẩm có SKU trùng</label>
+<p class="hint bulk-warning">Mặc định bỏ qua SKU hoặc tên đã có. Nếu cập nhật theo SKU, các trường Excel sẽ thay thế thông tin cũ (kể cả ô trống); để image_folder trống để giữ ảnh hiện tại. enabled trống = ẩn. Video trống = xóa liên kết video cũ.</p>
+<div class="bulk-step"><strong>2. Kiểm tra và xem trước</strong><button class="secondary" type="button" id="bulkPreview">Kiểm tra dữ liệu</button></div>
+<p id="bulkMessage" class="message" role="status" aria-live="polite" hidden></p>
+<div id="bulkSummary" hidden>
+<div class="bulk-stats"><div><span id="bulkAdds">0</span><small>Thêm mới</small></div><div><span id="bulkUpdates">0</span><small>Cập nhật</small></div><div><span id="bulkSkipped">0</span><small>Bỏ qua</small></div><div><span id="bulkErrors">0</span><small>Có lỗi</small></div></div>
+<p id="bulkReviewHint" class="hint">Chỉ các dòng hợp lệ mới được nhập. Kiểm tra trạng thái hiển thị và cảnh báo trước khi xác nhận.</p>
+<div class="bulk-table-wrap"><table class="bulk-table"><thead><tr><th>Dòng / SKU</th><th>Sản phẩm</th><th>Ảnh / video</th><th>Trạng thái</th></tr></thead><tbody id="bulkRows"></tbody></table></div>
+</div>
+<div id="bulkProgress" class="bulk-progress" hidden><progress id="bulkProgressBar" max="100" value="0"></progress><p id="bulkProgressText" role="status" aria-live="polite"></p></div>
+</div>
+<div class="dialog-foot bulk-foot"><span id="bulkFooterHint" class="hint">Chưa kiểm tra dữ liệu.</span><button type="button" class="secondary" id="bulkCancel">Đóng</button><button class="primary" type="button" id="bulkImport" disabled>Nhập sản phẩm</button></div>
+</dialog>
 </body>
 </html>
