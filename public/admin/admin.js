@@ -1,0 +1,267 @@
+'use strict';
+const $=id=>document.getElementById(id);
+let password='',catalog=null,revision='',busy=false,editingId=null,previewUrls=new Map(),settingsDirty=false;
+const imageKeys=['hero','peterbilt','kenworth'];
+const editor=$('editor');
+let gallery=[],galleryUrls=[],uploadedVideo='';
+const VIDEO_CHUNK=2*1024*1024,VIDEO_MAX=15*1024*1024;
+function message(id,text='',error=false){
+ const node=$(id);node.textContent=text;node.hidden=!text;node.classList.toggle('error',error);
+}
+function text(tag,value,cls){const n=document.createElement(tag);n.textContent=value;if(cls)n.className=cls;return n}
+function action(label,fn,cls='action',title=''){const b=text('button',label,cls);b.type='button';if(title)b.title=title;b.addEventListener('click',fn);return b}
+function setBusy(value){
+ busy=value;
+ document.querySelectorAll('button').forEach(b=>b.disabled=value);
+ editor.querySelectorAll('input,textarea,select').forEach(el=>el.disabled=value);
+}
+function preview(inputId,previewId,fallback){
+ const input=$(inputId),img=$(previewId);
+ const old=previewUrls.get(previewId);if(old){URL.revokeObjectURL(old);previewUrls.delete(previewId)}
+ const file=input.files[0];
+ if(file){const u=URL.createObjectURL(file);previewUrls.set(previewId,u);img.src=u;img.hidden=false}
+ else if(fallback){img.src=fallback;img.hidden=false}
+ else{img.removeAttribute('src');img.hidden=true}
+}
+function releasePreviews(){for(const u of previewUrls.values())URL.revokeObjectURL(u);previewUrls.clear()}
+async function api(path,options={}){
+ const headers=new Headers(options.headers||{});
+ headers.set('Authorization','Bearer '+password);
+ const response=await fetch(path,{...options,headers,cache:'no-store'});
+ let body;try{body=await response.json()}catch{throw Error('API chưa hoạt động. Kiểm tra Netlify Functions và gói triển khai.')}
+ if(!response.ok){const err=Error(body.error||'Không thể kết nối máy chủ.');err.status=response.status;throw err}
+ return body;
+}
+async function getCatalog(){
+ const r=await api('/api/catalog?admin=1');catalog=r.catalog;revision=r.revision;renderProducts();syncSettings();
+}
+async function save(next){
+ const result=await api('/api/catalog',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({catalog:next,revision})});
+ catalog=result.catalog;revision=result.revision;renderProducts();
+}
+function showDashboard(show){
+ $('loginView').hidden=show;$('dashboard').hidden=!show;$('logout').hidden=!show;
+}
+function logout(){
+ if(busy)return;
+ if(settingsDirty&&!confirm('Cài đặt chưa lưu. Bạn vẫn muốn đăng xuất?'))return;
+ password='';catalog=null;revision='';settingsDirty=false;releasePreviews();$('password').value='';$('productRows').replaceChildren();$('settingsForm').reset();
+ for(const k of imageKeys)$(k+'Preview').removeAttribute('src');
+ message('loginError');message('notice');showDashboard(false);
+}
+$('showPassword').addEventListener('change',()=>{$('password').type=$('showPassword').checked?'text':'password'});
+$('loginForm').addEventListener('submit',async e=>{
+ e.preventDefault();if(busy)return;
+ const value=$('password').value;
+ if(!/^[!-~]{8,24}$/.test(value)){message('loginError','Mật khẩu cần 8–24 ký tự ASCII, không có khoảng trắng.',true);return}
+ setBusy(true);message('loginError');password=value;$('loginBtn').textContent='Đang đăng nhập…';
+ try{await getCatalog();$('password').value='';showDashboard(true);switchTab('products');message('notice','Đã đăng nhập. Dữ liệu được tải từ máy chủ.')}
+ catch(err){password='';message('loginError',err.message,true)}
+ finally{$('loginBtn').textContent='Đăng nhập';setBusy(false)}
+});
+$('logout').addEventListener('click',logout);
+function renderProducts(){
+ if(!catalog)return;
+ const list=catalog.products;
+ $('total').textContent=list.length;$('live').textContent=list.filter(p=>p.enabled).length;$('hiddenCount').textContent=list.filter(p=>!p.enabled).length;
+ const cats=[...new Set(list.map(p=>p.category))].sort(),filter=$('categoryFilter'),old=filter.value;
+ filter.replaceChildren(new Option('Tất cả danh mục',''),...cats.map(c=>new Option(c,c)));
+ filter.value=cats.includes(old)?old:'';
+ const term=$('search').value.trim().toLowerCase(),rows=$('productRows');rows.replaceChildren();
+ const visible=list.filter(p=>(!filter.value||p.category===filter.value)&&(p.name+' '+p.category+' '+p.description).toLowerCase().includes(term));
+ $('empty').hidden=visible.length!==0;
+ for(const item of visible){
+  const tr=document.createElement('tr');
+  const td1=document.createElement('td'),wrap=document.createElement('div');wrap.className='product-name';
+  const img=document.createElement('img');img.className='thumb';img.src=item.image;img.alt=item.alt;img.loading='lazy';
+  const name=document.createElement('div');name.append(text('strong',item.name),text('small',(item.images?.length||1)+' ảnh'+(item.video||item.youtubeId?' · Có video':'')),text('small',item.description.length>72?item.description.slice(0,72)+'…':item.description));wrap.append(img,name);td1.append(wrap);
+  const category=text('td',item.category);
+  const link=document.createElement('td');link.className='link-state';
+  if(item.affiliateUrl){const a=text('a','Mở Amazon ↗');a.href=item.affiliateUrl;a.target='_blank';a.rel='noopener noreferrer';link.append(a)}
+  else link.append(text('small','Tìm kiếm Amazon'));
+  const state=document.createElement('td');state.append(text('span',item.enabled?'Đang hiện':'Đã ẩn','pill'+(item.enabled?'':' off')));
+  const ops=document.createElement('td'),actions=document.createElement('div');actions.className='actions';
+  const idx=list.indexOf(item);
+  if(item.enabled){const a=text('a','Xem','action');a.href='../product.html?id='+encodeURIComponent(item.id);a.target='_blank';a.rel='noopener';actions.append(a)}
+  actions.append(action('Sửa',()=>openEditor(item)),action(item.enabled?'Ẩn':'Hiện',()=>toggle(item.id)),action('Xóa',()=>remove(item.id),'action del'));
+  const up=action('↑',()=>move(item.id,-1),'action','Chuyển lên'),down=action('↓',()=>move(item.id,1),'action','Chuyển xuống');up.disabled=idx===0;down.disabled=idx===list.length-1;actions.append(up,down);ops.append(actions);
+  tr.append(td1,category,link,state,ops);rows.append(tr);
+ }
+}
+$('search').addEventListener('input',renderProducts);
+$('categoryFilter').addEventListener('change',renderProducts);
+function switchTab(tab){
+ if(busy&&tab!=='products')return;
+ for(const node of document.querySelectorAll('[data-tab]'))node.classList.toggle('active',node.dataset.tab===tab);
+ $('productsPanel').hidden=tab!=='products';$('settingsPanel').hidden=tab!=='settings';
+}
+document.querySelectorAll('[data-tab]').forEach(b=>b.addEventListener('click',()=>{
+ if(b.dataset.tab==='products'&&settingsDirty&&!confirm('Cài đặt chưa lưu. Bỏ thay đổi?'))return;
+ if(b.dataset.tab==='products'&&settingsDirty){syncSettings()}
+ switchTab(b.dataset.tab);
+}));
+$('refresh').addEventListener('click',async()=>{
+ if(busy)return;
+ if(settingsDirty&&!confirm('Cài đặt chưa lưu sẽ bị bỏ. Tiếp tục?'))return;
+ setBusy(true);message('notice');
+ try{await getCatalog();message('notice','Đã tải dữ liệu mới nhất.')}
+ catch(e){message('notice',e.message,true)}
+ finally{setBusy(false);renderProducts()}
+});
+async function mutate(fn,ok){
+ if(busy||!catalog)return;
+ const next=structuredClone(catalog);fn(next);
+ setBusy(true);message('notice');
+ try{await save(next);message('notice',ok)}
+ catch(e){message('notice',e.message,true)}
+ finally{setBusy(false);renderProducts()}
+}
+function toggle(id){return mutate(next=>{const p=next.products.find(x=>x.id===id);p.enabled=!p.enabled},'Đã cập nhật trạng thái sản phẩm.')}
+function remove(id){const p=catalog.products.find(x=>x.id===id);if(confirm('Xóa “'+p.name+'” khỏi danh mục?'))return mutate(next=>{next.products=next.products.filter(x=>x.id!==id)},'Đã xóa sản phẩm.')}
+function move(id,direction){return mutate(next=>{const index=next.products.findIndex(p=>p.id===id),j=index+direction;if(j>=0&&j<next.products.length)[next.products[index],next.products[j]]=[next.products[j],next.products[index]]},'Đã đổi thứ tự sản phẩm.')}
+function openEditor(item=null){
+ if(busy)return;
+ editingId=item?.id||null;
+ $('editorTitle').textContent=item?'Sửa sản phẩm':'Thêm sản phẩm';
+ $('editForm').reset();message('editorError');
+ $('details').value=item?.details||'';
+ $('name').value=item?.name||'';$('category').value=item?.category||'';$('description').value=item?.description||'';$('affiliate').value=item?.affiliateUrl||'';$('query').value=item?.query||'';$('alt').value=item?.alt||'';$('enabled').checked=item?.enabled??true;
+ const cats=[...new Set(['Roadside','Cab comfort','Technology','Safety','Truck accessories','Trucker lifestyle',...catalog.products.map(p=>p.category)])];
+ $('categories').replaceChildren(...cats.map(c=>new Option(c,c)));
+ gallery=(item?.images?.length?item.images:item?.image?[item.image]:[]).map(path=>({path}));
+ uploadedVideo=item?.video||'';
+ $('videoMode').value=item?.video?'upload':item?.youtubeId?'youtube':'none';
+ $('youtubeReview').value=item?.youtubeId?'https://www.youtube.com/watch?v='+item.youtubeId:'';
+ message('uploadProgress');renderGallery();renderVideoMode();
+
+ editor.showModal();
+}
+$('add').addEventListener('click',()=>openEditor());
+function releaseGalleryUrls(){for(const u of galleryUrls)URL.revokeObjectURL(u);galleryUrls=[]}
+function renderGallery(){
+ releaseGalleryUrls();
+ const list=$('galleryEditor');list.replaceChildren();$('galleryCount').textContent=gallery.length+' / 8';
+ $('imageFile').disabled=busy||gallery.length>=8;
+ for(const [i,item] of gallery.entries()){
+  const card=document.createElement('div');card.className='gallery-entry';
+  const img=document.createElement('img');img.alt='Ảnh '+(i+1);
+  if(item.file){const uri=URL.createObjectURL(item.file);galleryUrls.push(uri);img.src=uri}else img.src=item.path;
+  const label=text('div',i===0?'ẢNH BÌA':('Ảnh '+(i+1)),'gallery-label');
+  const ops=document.createElement('div');ops.className='gallery-ops';
+  const left=action('←',()=>{if(busy||i===0)return;[gallery[i-1],gallery[i]]=[gallery[i],gallery[i-1]];renderGallery()},'action','Chuyển ảnh về trước');
+  const right=action('→',()=>{if(busy||i===gallery.length-1)return;[gallery[i+1],gallery[i]]=[gallery[i],gallery[i+1]];renderGallery()},'action','Chuyển ảnh về sau');
+  left.disabled=busy||i===0;right.disabled=busy||i===gallery.length-1;
+  const remove=action('Xóa',()=>{if(!busy){gallery.splice(i,1);renderGallery()}},'action del');remove.disabled=busy;
+  ops.append(left,right,remove);card.append(img,label,ops);list.append(card);
+ }
+}
+$('imageFile').addEventListener('change',()=>{
+ if(busy)return;
+ const files=[...$('imageFile').files];$('imageFile').value='';
+ if(files.length+gallery.length>8){message('editorError','Tối đa 8 ảnh. Hãy chọn ít ảnh hơn hoặc xóa bớt ảnh.',true);return}
+ if(files.some(f=>!['image/jpeg','image/png','image/webp'].includes(f.type)||f.size>20*1024*1024)){message('editorError','Chỉ chọn JPG, PNG, WebP không quá 20 MB mỗi ảnh.',true);return}
+ gallery.push(...files.map(file=>({file})));message('editorError');renderGallery();
+});
+function renderVideoMode(){
+ const mode=$('videoMode').value;$('videoUploadFields').hidden=mode!=='upload';$('youtubeFields').hidden=mode!=='youtube';
+ $('existingVideo').hidden=!uploadedVideo;$('existingVideo').textContent='Đã có video MP4. Chọn file mới nếu muốn thay thế.';
+}
+$('videoMode').addEventListener('change',renderVideoMode);
+function getYoutubeId(value){
+ const s=value.trim();if(/^[A-Za-z0-9_-]{11}$/.test(s))return s;
+ let u;try{u=new URL(s)}catch{throw Error('Vui lòng nhập link YouTube hợp lệ.')}
+ if(u.protocol!=='https:'||u.username||u.password||u.port)throw Error('Vui lòng nhập link YouTube HTTPS.');
+ let id='';
+ if(u.hostname==='youtu.be')id=u.pathname.split('/')[1];
+ else if(['www.youtube.com','youtube.com','m.youtube.com'].includes(u.hostname)){
+  if(u.pathname==='/watch')id=u.searchParams.get('v');
+  else if(/^\/(shorts|embed|live)\//.test(u.pathname))id=u.pathname.split('/')[2];
+ }
+ if(!/^[A-Za-z0-9_-]{11}$/.test(id||''))throw Error('Link video YouTube không hợp lệ.');
+ return id;
+}
+async function uploadVideo(file){
+ if(file.size>VIDEO_MAX||file.size<16)throw Error('Video MP4 phải nhỏ hơn hoặc bằng 15 MB.');
+ if(file.type!=='video/mp4'&&!file.name.toLowerCase().endsWith('.mp4'))throw Error('Chỉ nhận file MP4.');
+ const id=crypto.randomUUID(),parts=Math.ceil(file.size/VIDEO_CHUNK);
+ for(let i=0;i<parts;i++){
+  message('uploadProgress','Đang tải video: '+Math.round(i/parts*100)+'%');
+  await api('/api/video-upload?id='+id+'&size='+file.size+'&part='+i,{method:'POST',headers:{'Content-Type':'application/octet-stream'},body:file.slice(i*VIDEO_CHUNK,(i+1)*VIDEO_CHUNK)});
+ }
+ message('uploadProgress','Đang hoàn tất video…');
+ const r=await api('/api/video-upload?id='+id+'&size='+file.size+'&finish=1',{method:'POST'});return r.video;
+}
+
+function closeEditor(){if(!busy)editor.close()}
+$('closeEditor').addEventListener('click',closeEditor);$('cancelEditor').addEventListener('click',closeEditor);
+editor.addEventListener('cancel',e=>{if(busy)e.preventDefault()});
+editor.addEventListener('close',()=>{releaseGalleryUrls();gallery=[];uploadedVideo='';$('galleryEditor').replaceChildren();$('videoFile').value='';message('uploadProgress')});
+async function upload(file){
+ if(!['image/jpeg','image/png','image/webp'].includes(file.type))throw Error('Chỉ nhận JPG, PNG hoặc WebP.');
+ if(file.size>20*1024*1024)throw Error('Ảnh gốc quá 20 MB. Vui lòng chọn ảnh nhỏ hơn.');
+ let body=file;
+ if(file.size>2*1024*1024){
+  const bitmap=await createImageBitmap(file);
+  const scale=Math.min(1,1600/Math.max(bitmap.width,bitmap.height));
+  const canvas=document.createElement('canvas');canvas.width=Math.max(1,Math.round(bitmap.width*scale));canvas.height=Math.max(1,Math.round(bitmap.height*scale));
+  canvas.getContext('2d').drawImage(bitmap,0,0,canvas.width,canvas.height);bitmap.close();
+  body=await new Promise(resolve=>canvas.toBlob(resolve,'image/webp',.85));
+  if(!body||body.size>2*1024*1024)throw Error('Ảnh sau khi nén vẫn quá 2 MB. Vui lòng dùng ảnh nhỏ hơn.');
+ }
+ const r=await api('/api/upload',{method:'POST',headers:{'Content-Type':body.type},body});return r.image;
+}
+$('editForm').addEventListener('submit',async e=>{
+ e.preventDefault();if(busy)return;message('editorError');
+ const existing=catalog.products.find(p=>p.id===editingId);
+ if(!gallery.length){message('editorError','Vui lòng chọn ít nhất 1 ảnh sản phẩm.',true);return}
+ let video='',youtubeId='';
+ const mode=$('videoMode').value,vfile=$('videoFile').files[0];
+ try{
+  if(mode==='youtube')youtubeId=getYoutubeId($('youtubeReview').value);
+  if(mode==='upload'&&!vfile&&!uploadedVideo)throw Error('Vui lòng chọn video MP4.');
+  if(mode==='upload'&&vfile&&(vfile.size>VIDEO_MAX||vfile.size<16))throw Error('Video MP4 tối đa 15 MB.');
+ }catch(err){message('editorError',err.message,true);return}
+
+ setBusy(true);$('saveProduct').textContent='Đang lưu…';
+ try{
+  for(let i=0;i<gallery.length;i++){if(gallery[i].file){message('uploadProgress','Đang tải ảnh '+(i+1)+' / '+gallery.length+'…');gallery[i]={path:await upload(gallery[i].file)}}}
+  const images=gallery.map(g=>g.path);
+  if(mode==='upload'){
+   if(vfile){uploadedVideo=await uploadVideo(vfile);$('videoFile').value=''}
+   video=uploadedVideo;
+  }
+  message('uploadProgress','Đang lưu dữ liệu sản phẩm…');
+  const item={id:existing?.id||crypto.randomUUID(),name:$('name').value.trim(),category:$('category').value.trim(),description:$('description').value.trim(),details:$('details').value.trim(),affiliateUrl:$('affiliate').value.trim(),query:$('query').value.trim(),image:images[0],images,video,youtubeId,alt:$('alt').value.trim(),enabled:$('enabled').checked};
+  const next=structuredClone(catalog);
+  const idx=next.products.findIndex(p=>p.id===item.id);
+  if(idx>=0) next.products[idx]=item;else next.products.unshift(item);
+  await save(next);
+  editor.close();message('notice',existing?'Đã lưu thay đổi sản phẩm.':'Đã thêm sản phẩm mới.');
+ }catch(e){message('editorError',e.message,true)}
+ finally{$('saveProduct').textContent='Lưu sản phẩm';setBusy(false);message('uploadProgress');if(editor.open){renderGallery();renderVideoMode()}renderProducts()}
+});
+function syncSettings(){
+ const s=catalog.settings;$('tracking').value=s.trackingId||'';$('youtube').value=s.youtube||'';$('facebook').value=s.facebook||'';
+ for(const k of imageKeys){$(k+'File').value='';preview(k+'File',k+'Preview',s[k])}
+ settingsDirty=false;
+}
+for(const k of imageKeys)$(k+'File').addEventListener('change',()=>preview(k+'File',k+'Preview',catalog.settings[k]));
+$('settingsForm').addEventListener('input',()=>{settingsDirty=true});
+$('settingsForm').addEventListener('submit',async e=>{
+ e.preventDefault();if(busy)return;setBusy(true);$('saveSettings').textContent='Đang lưu…';message('notice');
+ try{
+  const next=structuredClone(catalog);
+  for(const k of imageKeys){const file=$(k+'File').files[0];if(file)next.settings[k]=await upload(file)}
+  next.settings.trackingId=$('tracking').value.trim();next.settings.youtube=$('youtube').value.trim();next.settings.facebook=$('facebook').value.trim();
+  await save(next);syncSettings();message('notice','Đã lưu cài đặt website.');
+ }catch(e){message('notice',e.message,true)}
+ finally{$('saveSettings').textContent='Lưu cài đặt';setBusy(false);renderProducts()}
+});
+$('export').addEventListener('click',()=>{
+ const blob=new Blob([JSON.stringify(catalog,null,2)],{type:'application/json'}),u=URL.createObjectURL(blob),a=document.createElement('a');
+ a.href=u;a.download='trucker-gear-catalog-'+new Date().toISOString().slice(0,10)+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(u),1000);
+});
+window.addEventListener('beforeunload',e=>{if(settingsDirty||editor.open){e.preventDefault();e.returnValue=''}});
+if(location.protocol==='file:'){
+ $('loginBtn').disabled=true;message('loginError','Đây là bản mở từ máy tính. Cần triển khai Netlify Functions và đặt ADMIN_PASSWORD để quản trị online.',true);
+}

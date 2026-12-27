@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<meta name="theme-color" content="#20211e">
+<title>Quản trị | Trucker Gear</title>
+<link rel="stylesheet" href="admin.css">
+<script src="admin.js" defer></script>
+</head>
+<body>
+<header class="topbar"><a class="brand" href="../"><span class="mark">TG</span><span>TRUCKER<b>GEAR</b></span></a><a class="visit" href="../" target="_blank" rel="noopener">Mở website ↗</a><button class="secondary" id="logout" hidden>Đăng xuất</button></header>
+<main>
+<section class="login" id="loginView">
+<div class="login-visual"><div class="login-copy"><h1>QUẢN TRỊ<br>TRUCKER GEAR</h1><p>Danh mục, hình ảnh và liên kết Amazon trong cùng một nơi.</p></div></div>
+<div class="login-panel">
+<h2>Đăng nhập quản trị</h2>
+<p>Nhập mật khẩu bạn đã cài đặt trên Netlify.</p>
+<form id="loginForm">
+<label for="password">Mật khẩu</label><input type="password" id="password" name="password" autocomplete="current-password" required minlength="8" maxlength="24" placeholder="Mật khẩu quản trị (8–24 ký tự)">
+<label class="check"><input type="checkbox" id="showPassword"> Hiện mật khẩu</label>
+<button type="submit" class="primary" id="loginBtn">Đăng nhập</button>
+</form>
+<p class="small" id="loginHint">Nếu chưa thiết lập, xem hướng dẫn cài đặt đi kèm gói website.</p>
+<p class="message" id="loginError" role="alert" hidden></p>
+</div>
+</section>
+<section class="dashboard" id="dashboard" hidden>
+<div class="sidebar">
+<div class="side-title">QUẢN TRỊ WEBSITE</div>
+<button class="nav active" data-tab="products">Sản phẩm</button>
+<button class="nav" data-tab="settings">Hình ảnh &amp; cài đặt</button>
+<button class="nav" id="refresh">Tải dữ liệu mới</button>
+<div class="side-note">Thay đổi sau khi lưu thành công sẽ hiển thị trên website.</div>
+</div>
+<div class="workspace">
+<div id="notice" class="message" role="status" hidden></div>
+<section id="productsPanel">
+<div class="section-header"><div><h1>Sản phẩm</h1><p>Quản lý sản phẩm đang giới thiệu đến khách hàng.</p></div><button class="primary" id="add">+ Thêm sản phẩm</button></div>
+<div class="metrics"><div><span id="total">0</span><small>Tổng sản phẩm</small></div><div><span id="live">0</span><small>Đang hiển thị</small></div><div><span id="hiddenCount">0</span><small>Đã ẩn</small></div></div>
+<div class="toolbar"><input type="search" id="search" placeholder="Tìm tên, danh mục…" aria-label="Tìm sản phẩm"><select id="categoryFilter" aria-label="Lọc danh mục"></select><button class="secondary" id="export">Xuất dữ liệu JSON</button></div>
+<div class="table-wrap"><table><thead><tr><th>Sản phẩm</th><th>Danh mục</th><th>Đường dẫn</th><th>Trạng thái</th><th>Thao tác</th></tr></thead><tbody id="productRows"></tbody></table><p class="empty" id="empty" hidden>Không có sản phẩm phù hợp.</p></div>
+<p class="hint">Dùng ↑ ↓ để đổi thứ tự hiển thị. Nút Ẩn giữ sản phẩm trong danh mục quản trị nhưng không hiển thị cho khách.</p>
+</section>
+<section id="settingsPanel" hidden>
+<div class="section-header"><div><h1>Hình ảnh &amp; cài đặt</h1><p>Cập nhật banner xe tải và liên kết chung.</p></div></div>
+<form id="settingsForm">
+<div class="panel"><h2>Amazon Associates</h2><label for="tracking">Tracking ID (không bắt buộc)</label><input id="tracking" maxlength="64" placeholder="yourtag-20"><p class="hint">Được thêm vào liên kết tìm kiếm Amazon nếu sản phẩm chưa có link riêng. Link affiliate riêng được giữ nguyên.</p></div>
+<div class="panel"><h2>Ảnh trang chủ</h2><div class="image-grid">
+<div><label for="heroFile">Banner chính</label><img class="setting-image" id="heroPreview" alt="Ảnh banner"><input type="file" id="heroFile" accept="image/jpeg,image/png,image/webp"></div>
+<div><label for="peterbiltFile">Peterbilt</label><img class="setting-image" id="peterbiltPreview" alt="Ảnh Peterbilt"><input type="file" id="peterbiltFile" accept="image/jpeg,image/png,image/webp"></div>
+<div><label for="kenworthFile">Kenworth</label><img class="setting-image" id="kenworthPreview" alt="Ảnh Kenworth"><input type="file" id="kenworthFile" accept="image/jpeg,image/png,image/webp"></div>
+</div><p class="hint">JPG, PNG hoặc WebP; mỗi ảnh tối đa 2 MB sau khi nén tự động. Chỉ tải ảnh bạn có quyền sử dụng.</p></div>
+<div class="panel"><h2>Liên kết kênh</h2><div class="fields"><div><label for="youtube">YouTube</label><input type="url" id="youtube" placeholder="https://www.youtube.com/@..."></div><div><label for="facebook">Facebook</label><input type="url" id="facebook" placeholder="https://www.facebook.com/..."></div></div></div>
+<button class="primary" id="saveSettings" type="submit">Lưu cài đặt</button>
+</form>
+</section>
+</div>
+</section>
+</main>
+<dialog id="editor"><form id="editForm">
+<div class="dialog-head"><h2 id="editorTitle">Thêm sản phẩm</h2><button type="button" class="close" aria-label="Đóng" id="closeEditor">×</button></div>
+<div class="dialog-body">
+<div class="fields"><div><label for="name">Tên sản phẩm *</label><input id="name" maxlength="120" required placeholder="NOCO Boost GBX155"></div><div><label for="category">Danh mục *</label><input id="category" maxlength="50" required list="categories" placeholder="Roadside"><datalist id="categories"></datalist></div></div>
+<label for="description">Mô tả ngắn bằng tiếng Anh *</label><textarea id="description" rows="3" required maxlength="700" placeholder="Practical features and buyer considerations…"></textarea>
+<label for="details">Mô tả chi tiết sản phẩm (tiếng Anh)</label><textarea id="details" rows="6" maxlength="5000" placeholder="Features, specifications, benefits, compatibility…"></textarea><p class="hint">Tối đa 5.000 ký tự. Nếu bỏ trống, trang chi tiết sẽ dùng mô tả ngắn.</p>
+<label for="affiliate">Amazon Affiliate Link</label><input type="url" id="affiliate" maxlength="2048" placeholder="https://amzn.to/...">
+<p class="hint">Dán liên kết đầy đủ hoặc link rút gọn từ Amazon Associates. Nếu để trống, nút sẽ mở kết quả tìm kiếm Amazon.</p>
+<label for="query">Từ khóa tìm kiếm dự phòng</label><input id="query" maxlength="200" placeholder="heavy duty truck jump starter">
+<div class="media-panel">
+<div class="media-heading"><h3>Ảnh sản phẩm *</h3><span id="galleryCount">0 / 8</span></div>
+<div id="galleryEditor" class="gallery-editor"></div>
+<label for="imageFile">Thêm ảnh từ máy tính</label><input type="file" id="imageFile" accept="image/jpeg,image/png,image/webp" multiple>
+<p class="hint">Chọn 1–8 ảnh (tính cả ảnh chính). Ảnh đầu tiên là ảnh bìa trên trang chủ. Dùng mũi tên để đổi vị trí, nút Xóa để bỏ ảnh. JPG, PNG, WebP; hệ thống nén ảnh lớn.</p>
+</div>
+<div class="media-panel">
+<h3>Video review (không bắt buộc)</h3>
+<label for="videoMode">Nguồn video</label><select id="videoMode"><option value="none">Không có video</option><option value="upload">Tải video MP4 từ máy tính</option><option value="youtube">Dán liên kết YouTube</option></select>
+<div id="videoUploadFields" hidden><p id="existingVideo" class="hint" hidden></p><label for="videoFile">Chọn file MP4</label><input type="file" id="videoFile" accept="video/mp4,.mp4"><p class="hint">Tối đa 15 MB. Khuyên dùng MP4 H.264/AAC; video dài hơn nên tải lên YouTube.</p></div>
+<div id="youtubeFields" hidden><label for="youtubeReview">Link video YouTube</label><input id="youtubeReview" maxlength="300" placeholder="https://www.youtube.com/watch?v=..."><p class="hint">Hỗ trợ link video, Shorts và youtu.be; cần bật cho phép nhúng.</p></div>
+<p class="hint" id="uploadProgress" role="status" hidden></p>
+</div>
+<label for="alt">Mô tả ảnh (alt text)</label><input id="alt" maxlength="200" placeholder="Portable jump starter and cables">
+<label class="check"><input type="checkbox" id="enabled" checked> Hiển thị trên website</label>
+<p class="message" id="editorError" role="alert" hidden></p>
+</div>
+<div class="dialog-foot"><button type="button" class="secondary" id="cancelEditor">Hủy</button><button type="submit" class="primary" id="saveProduct">Lưu sản phẩm</button></div>
+</form></dialog>
+</body>
+</html>

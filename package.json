@@ -1,0 +1,9 @@
+{
+  "name": "trucker-gear-cms",
+  "version": "3.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {"test":"node --test tests/*.test.mjs"},
+  "engines": {"node": ">=20"},
+  "dependencies": {"@netlify/blobs": "11.1.15"}
+}
