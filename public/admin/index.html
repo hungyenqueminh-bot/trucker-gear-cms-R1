@@ -8,6 +8,7 @@
 <title>Quản trị | Trucker Gear</title>
 <link rel="stylesheet" href="admin.css">
 <script src="admin.js" defer></script>
+<script src="rig-admin.js" defer></script>
 </head>
 <body>
 <header class="topbar"><a class="brand" href="../"><span class="mark">TG</span><span>TRUCKER<b>GEAR</b></span></a><a class="visit" href="../" target="_blank" rel="noopener">Mở website ↗</a><button class="secondary" id="logout" hidden>Đăng xuất</button></header>
@@ -30,6 +31,7 @@
 <div class="sidebar">
 <div class="side-title">QUẢN TRỊ WEBSITE</div>
 <button class="nav active" data-tab="products">Sản phẩm</button>
+<button class="nav" data-tab="articles">Bài viết — The Rigs</button>
 <button class="nav" data-tab="settings">Hình ảnh &amp; cài đặt</button>
 <button class="nav" id="refresh">Tải dữ liệu mới</button>
 <div class="side-note">Thay đổi sau khi lưu thành công sẽ hiển thị trên website.</div>
@@ -42,6 +44,13 @@
 <div class="toolbar"><input type="search" id="search" placeholder="Tìm tên, danh mục…" aria-label="Tìm sản phẩm"><select id="categoryFilter" aria-label="Lọc danh mục"></select><button class="secondary" id="export">Xuất dữ liệu JSON</button></div>
 <div class="table-wrap"><table><thead><tr><th>Sản phẩm</th><th>Danh mục</th><th>Đường dẫn</th><th>Trạng thái</th><th>Thao tác</th></tr></thead><tbody id="productRows"></tbody></table><p class="empty" id="empty" hidden>Không có sản phẩm phù hợp.</p></div>
 <p class="hint">Dùng ↑ ↓ để đổi thứ tự hiển thị. Nút Ẩn giữ sản phẩm trong danh mục quản trị nhưng không hiển thị cho khách.</p>
+</section>
+<section id="articlesPanel" hidden>
+<div class="section-header"><div><h1>Bài viết — The Rigs</h1><p>Quản lý bài báo, lịch sử và giới thiệu các dòng xe Mỹ.</p></div><button class="primary" id="addArticle">+ Thêm bài viết</button></div>
+<div class="metrics"><div><span id="articleTotal">0</span><small>Tổng bài viết</small></div><div><span id="articlePublished">0</span><small>Đang hiển thị</small></div><div><span id="articleDrafts">0</span><small>Bản nháp</small></div></div>
+<div class="toolbar"><input type="search" id="articleSearch" placeholder="Tìm bài viết, hãng xe…" aria-label="Tìm bài viết"><select id="articleFilter" aria-label="Lọc hãng xe"></select><button class="secondary" id="exportArticles">Xuất bài viết JSON</button></div>
+<div class="table-wrap"><table><thead><tr><th>Bài viết</th><th>Hãng xe</th><th>Trạng thái</th><th>Thao tác</th></tr></thead><tbody id="articleRows"></tbody></table><p class="empty" id="articleEmpty" hidden>Không có bài viết phù hợp.</p></div>
+<p class="hint">Chọn Ẩn để giữ bản nháp. Dùng ↑ ↓ thay thứ tự bài trên trang. Thao tác lưu không cần triển khai lại website.</p>
 </section>
 <section id="settingsPanel" hidden>
 <div class="section-header"><div><h1>Hình ảnh &amp; cài đặt</h1><p>Cập nhật banner xe tải và liên kết chung.</p></div></div>
@@ -86,6 +95,22 @@
 <p class="message" id="editorError" role="alert" hidden></p>
 </div>
 <div class="dialog-foot"><button type="button" class="secondary" id="cancelEditor">Hủy</button><button type="submit" class="primary" id="saveProduct">Lưu sản phẩm</button></div>
+</form></dialog>
+<dialog id="articleEditor"><form id="articleForm">
+<div class="dialog-head"><h2 id="articleEditorTitle">Thêm bài viết</h2><button type="button" class="close" id="closeArticle" aria-label="Đóng">×</button></div>
+<div class="dialog-body">
+<label for="articleTitle">Tiêu đề bài viết *</label><input id="articleTitle" maxlength="180" required placeholder="Kenworth W900: The King of the Road">
+<div class="fields article-fields"><div><label for="articleBrand">Hãng xe / chuyên mục *</label><input id="articleBrand" maxlength="60" required list="articleBrands" placeholder="Kenworth"><datalist id="articleBrands"></datalist></div><div><label for="articleModel">Dòng xe (không bắt buộc)</label><input id="articleModel" maxlength="100" placeholder="W900 / W990"></div></div>
+<label for="articleExcerpt">Đoạn giới thiệu ngắn *</label><textarea id="articleExcerpt" rows="3" required maxlength="600" placeholder="A short introduction for the article card…"></textarea>
+<label for="articleBody">Nội dung bài báo *</label><textarea id="articleBody" rows="12" maxlength="16000" required placeholder="## The story begins&#10;Write your article here…&#10;&#10;## What makes it special&#10;- Feature one&#10;- Feature two"></textarea><div class="article-help"><span>Xuống dòng trống để tách đoạn; dùng ## cho tiêu đề phụ, ### cho tiêu đề nhỏ và - cho gạch đầu dòng.</span><span id="articleCharCount">0 / 16.000</span></div>
+<div class="media-panel"><h3>Ảnh bìa bài viết *</h3><img id="articleCoverPreview" class="article-cover-preview" alt="Ảnh bìa xem trước" hidden><label for="articleCoverPreset">Dùng ảnh có sẵn</label><select id="articleCoverPreset"><option value="">Không thay ảnh đã lưu</option><option value="/assets/peterbilt.webp">Peterbilt</option><option value="/assets/kenworth.webp">Kenworth</option><option value="/assets/hero.webp">American long-haul truck</option></select><label for="articleCoverFile">Hoặc tải ảnh JPG, PNG, WebP</label><input type="file" id="articleCoverFile" accept="image/jpeg,image/png,image/webp"><p class="hint">Ảnh mới sẽ thay ảnh cũ. Nên dùng ảnh ngang và ảnh bạn có quyền sử dụng.</p></div>
+<label for="articleAlt">Mô tả ảnh (alt text)</label><input id="articleAlt" maxlength="200" placeholder="Classic Peterbilt 379 at sunset">
+<label for="articleSources">Nguồn tham khảo (tùy chọn)</label><textarea id="articleSources" rows="3" placeholder="Tên nguồn | https://...&#10;https://..."></textarea><p class="hint">Mỗi dòng một nguồn HTTPS; tối đa 5 nguồn. Có thể nhập đường link đơn lẻ.</p>
+<div class="media-panel"><h3>Amazon Affiliate (tùy chọn)</h3><label for="articleAffiliate">Link Amazon</label><input id="articleAffiliate" type="url" maxlength="2048" placeholder="https://amzn.to/..."><label for="articleAffiliateLabel">Tên nút</label><input id="articleAffiliateLabel" maxlength="80" placeholder="Check on Amazon"><p class="hint">Nếu có link, trang bài viết hiển thị nút Amazon và thông báo hoa hồng.</p></div>
+<label class="check"><input type="checkbox" id="articleEnabled"> Xuất bản / hiển thị trên website</label>
+<p class="message" id="articleError" role="alert" hidden></p>
+</div>
+<div class="dialog-foot"><button type="button" class="secondary" id="cancelArticle">Hủy</button><button type="submit" class="primary" id="saveArticle">Lưu bài viết</button></div>
 </form></dialog>
 </body>
 </html>

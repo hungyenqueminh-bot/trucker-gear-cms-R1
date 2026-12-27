@@ -13,7 +13,7 @@ function action(label,fn,cls='action',title=''){const b=text('button',label,cls)
 function setBusy(value){
  busy=value;
  document.querySelectorAll('button').forEach(b=>b.disabled=value);
- editor.querySelectorAll('input,textarea,select').forEach(el=>el.disabled=value);
+ for(const d of [editor,$('articleEditor')])d?.querySelectorAll('input,textarea,select').forEach(el=>el.disabled=value);
 }
 function preview(inputId,previewId,fallback){
  const input=$(inputId),img=$(previewId);
@@ -45,7 +45,7 @@ function showDashboard(show){
 function logout(){
  if(busy)return;
  if(settingsDirty&&!confirm('Cài đặt chưa lưu. Bạn vẫn muốn đăng xuất?'))return;
- password='';catalog=null;revision='';settingsDirty=false;releasePreviews();$('password').value='';$('productRows').replaceChildren();$('settingsForm').reset();
+ password='';catalog=null;revision='';settingsDirty=false;resetRigArticles();releasePreviews();$('password').value='';$('productRows').replaceChildren();$('settingsForm').reset();
  for(const k of imageKeys)$(k+'Preview').removeAttribute('src');
  message('loginError');message('notice');showDashboard(false);
 }
@@ -93,18 +93,19 @@ $('categoryFilter').addEventListener('change',renderProducts);
 function switchTab(tab){
  if(busy&&tab!=='products')return;
  for(const node of document.querySelectorAll('[data-tab]'))node.classList.toggle('active',node.dataset.tab===tab);
- $('productsPanel').hidden=tab!=='products';$('settingsPanel').hidden=tab!=='settings';
+ $('productsPanel').hidden=tab!=='products';$('settingsPanel').hidden=tab!=='settings';$('articlesPanel').hidden=tab!=='articles';
+ if(tab==='articles')loadRigArticles();
 }
 document.querySelectorAll('[data-tab]').forEach(b=>b.addEventListener('click',()=>{
- if(b.dataset.tab==='products'&&settingsDirty&&!confirm('Cài đặt chưa lưu. Bỏ thay đổi?'))return;
- if(b.dataset.tab==='products'&&settingsDirty){syncSettings()}
+ if(b.dataset.tab!=='settings'&&settingsDirty&&!confirm('Cài đặt chưa lưu. Bỏ thay đổi?'))return;
+ if(b.dataset.tab!=='settings'&&settingsDirty){syncSettings()}
  switchTab(b.dataset.tab);
 }));
 $('refresh').addEventListener('click',async()=>{
  if(busy)return;
  if(settingsDirty&&!confirm('Cài đặt chưa lưu sẽ bị bỏ. Tiếp tục?'))return;
  setBusy(true);message('notice');
- try{await getCatalog();message('notice','Đã tải dữ liệu mới nhất.')}
+ try{await getCatalog();if(!$('articlesPanel').hidden)await getRigArticles();message('notice','Đã tải dữ liệu mới nhất.')}
  catch(e){message('notice',e.message,true)}
  finally{setBusy(false);renderProducts()}
 });
@@ -261,7 +262,7 @@ $('export').addEventListener('click',()=>{
  const blob=new Blob([JSON.stringify(catalog,null,2)],{type:'application/json'}),u=URL.createObjectURL(blob),a=document.createElement('a');
  a.href=u;a.download='trucker-gear-catalog-'+new Date().toISOString().slice(0,10)+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(u),1000);
 });
-window.addEventListener('beforeunload',e=>{if(settingsDirty||editor.open){e.preventDefault();e.returnValue=''}});
+window.addEventListener('beforeunload',e=>{if(settingsDirty||editor.open||$('articleEditor').open){e.preventDefault();e.returnValue=''}});
 if(location.protocol==='file:'){
  $('loginBtn').disabled=true;message('loginError','Đây là bản mở từ máy tính. Cần triển khai Netlify Functions và đặt ADMIN_PASSWORD để quản trị online.',true);
 }

@@ -1,9 +1,12 @@
-# TRUCKER GEAR — American Edition + CMS v3
+# TRUCKER GEAR — American Edition + CMS v4
 
-**Đang dùng TRUCKER GEAR? Hãy đọc UPGRADE_VI.md trước.** Không tạo app mới hoặc đặt lại dữ liệu.
+**Đang dùng TRUCKER GEAR? Hãy đọc UPGRADE_V4_VI.md trước.** Không tạo app mới hoặc đặt lại dữ liệu.
 
 
 ## 1. Những gì có trong bản này
+
+- The Rigs Journal: bài viết theo hãng xe, trang đọc riêng, Admin quản lý nội dung, ảnh, nguồn, bản nháp và link Amazon.
+
 
 - Trang bán hàng tiếng Anh cho người xem Mỹ, giữ banner Peterbilt/Kenworth, tông than và cam, bộ lọc và tìm kiếm.
 - Trang chi tiết sản phẩm riêng, gallery 1–8 ảnh, phóng to, mô tả dài, video MP4 tối đa 15 MB hoặc YouTube, nút Checkout on Amazon và công bố affiliate.
@@ -48,7 +51,7 @@ Mở thư mục đã giải nén. Ngay bên trong phải thấy:
    - Base directory: để trống (gốc repository).
    - Publish directory: public.
    - Functions directory: netlify/functions.
-   - Build command: node --check public/assets/storefront.js && node --check public/admin/admin.js && node --check public/assets/product.js && npm test
+   - Build command: xem netlify.toml (kiểm tra JavaScript và chạy test).
    - Netlify tự cài @netlify/blobs khi build.
 6. Tiếp tục Deploy/Publish. Nếu Netlify hỏi website riêng tư/công khai, chọn public cho trang bán hàng, nhưng không để lộ mật khẩu.
 7. Chờ trạng thái Published. Mở đường dẫn .netlify.app thực tế của dự án. Tên miền phụ phụ thuộc khả dụng.
@@ -112,7 +115,7 @@ Link sản phẩm riêng được ưu tiên. Nếu để trống, nút dẫn đ�
 
 ## 5. Kiểm thử
 
-Đã chạy 11 kiểm thử Node với kho lưu trữ mô phỏng, bao gồm tương thích dữ liệu cũ, gallery, video, quyền truy cập và đường dẫn sản phẩm. Đã thử tải/đọc file MP4 thật qua API mô phỏng. Chưa kiểm thử với tài khoản Netlify hoặc CDN thật, cũng chưa xác minh trực quan qua trình duyệt trên môi trường này. Khi triển khai lần đầu, cần kiểm tra thực tế bằng cách đăng nhập, lưu một sản phẩm thử và mở trang công khai ở tab khác.
+Đã chạy 17 kiểm thử Node với kho lưu trữ mô phỏng, bao gồm tương thích dữ liệu cũ, gallery, video, quyền truy cập và đường dẫn sản phẩm. Đã thử tải/đọc file MP4 thật qua API mô phỏng. Chưa kiểm thử với tài khoản Netlify hoặc CDN thật, cũng chưa xác minh trực quan qua trình duyệt trên môi trường này. Khi triển khai lần đầu, cần kiểm tra thực tế bằng cách đăng nhập, lưu một sản phẩm thử và mở trang công khai ở tab khác.
 
 Tài liệu chính thức: 
 https://docs.netlify.com/start/quickstarts/deploy-from-repository/

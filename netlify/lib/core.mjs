@@ -1,5 +1,6 @@
 import {createHash,timingSafeEqual} from 'node:crypto';
 import seed from './seed.mjs';
+import rigSeed from './rig-seed.mjs';
 
 const SIZE_LIMIT=2*1024*1024;
 export const VIDEO_CHUNK=2*1024*1024;
@@ -210,4 +211,63 @@ export async function videoHandler(req,store,id){
   }catch(e){controller.error(e)}
  }});
  return new Response(stream,{status,headers});
+}
+
+// Articles are stored separately from the product catalog, so product-only
+// editors and earlier versions cannot erase editorial content.
+const ARTICLES_KEY='rig-articles-v1';
+function articleLink(value){
+ const s=clean(value,2048,true);let u;
+ try{u=new URL(s)}catch{throw Error('Đường dẫn nguồn không hợp lệ.')}
+ if(u.protocol!=='https:'||u.username||u.password||u.port)throw Error('Chỉ dùng đường dẫn HTTPS hợp lệ.');
+ return u.href;
+}
+export function validateArticles(list){
+ if(!Array.isArray(list)||list.length>100)throw Error('Danh sách bài viết không hợp lệ (tối đa 100 bài).');
+ const ids=new Set();
+ return list.map(a=>{
+  if(!a||typeof a!=='object')throw Error('Bài viết không hợp lệ.');
+  const id=clean(a.id,80,true),title=clean(a.title,180,true);
+  if(!/^[a-zA-Z0-9-]+$/.test(id)||ids.has(id))throw Error('Mã bài viết không hợp lệ hoặc bị trùng.');
+  ids.add(id);
+  const brand=clean(a.brand,60,true);
+  if(brand.toLowerCase()==='all stories')throw Error('Tên danh mục này được hệ thống sử dụng.');
+  const sources=a.sources??[];
+  if(!Array.isArray(sources)||sources.length>5)throw Error('Tối đa 5 nguồn tham khảo.');
+  return {id,title,brand,model:clean(a.model??'',100),excerpt:clean(a.excerpt,600,true),body:clean(a.body,16000,true),image:imagePath(a.image),alt:clean(a.alt??'',200)||title,enabled:a.enabled!==false,
+   sources:sources.map(source=>({label:clean(source.label??'',160),url:articleLink(source.url)})),
+   affiliateUrl:url(a.affiliateUrl??'',['amazon.com','www.amazon.com','amzn.to','a.co']),affiliateLabel:clean(a.affiliateLabel??'',80)};
+ });
+}
+async function articleSnapshot(store){
+ const entry=await store.getWithMetadata(ARTICLES_KEY,{type:'json',consistency:'strong'});
+ return entry?{articles:entry.data,revision:entry.etag}:{articles:structuredClone(rigSeed),revision:'seed'};
+}
+function articleSummary(a){const {body,sources,affiliateUrl,affiliateLabel,...summary}=a;return {...summary,minutes:Math.max(1,Math.ceil(body.trim().split(/\s+/).length/220))}}
+export async function articlesHandler(req,store,password){
+ const query=new URL(req.url).searchParams,isAdmin=query.get('admin')==='1';
+ if(req.method==='GET'){
+  if(isAdmin){const denied=authorize(req,password);if(denied)return denied;return json(await articleSnapshot(store))}
+  const {articles}=await articleSnapshot(store),visible=articles.filter(a=>a.enabled!==false),id=query.get('id'),brand=query.get('brand');
+  // A featured truck opens its preferred published story, falling back
+  // to the first published story of that brand when the preferred one is removed.
+  if(id||brand){const candidates=brand?visible.filter(a=>a.brand.trim().toLowerCase()===brand.trim().toLowerCase()):visible;const article=(id?candidates.find(a=>a.id===id):undefined)||(brand?candidates[0]:undefined);return article?json({article,related:visible.filter(a=>a.id!==article.id).sort((a,b)=>Number(b.brand===article.brand)-Number(a.brand===article.brand)).slice(0,3).map(articleSummary)}):err('Article not found',404)}
+  return json({articles:visible.map(articleSummary)});
+ }
+ if(req.method!=='PUT')return err('Method not allowed',405);
+ const denied=authorize(req,password);if(denied)return denied;
+ if(!req.headers.get('content-type')?.startsWith('application/json'))return err('Dữ liệu phải là JSON.',415);
+ if(Number(req.headers.get('content-length')||0)>2*1024*1024)return err('Dữ liệu bài viết quá lớn.',413);
+ let input;
+ try{const raw=await req.text();if(Buffer.byteLength(raw)>2*1024*1024)return err('Dữ liệu bài viết quá lớn.',413);input=JSON.parse(raw)}catch{return err('Dữ liệu JSON không hợp lệ.')}
+ const current=await articleSnapshot(store);
+ if(!input||input.revision!==current.revision)return err('Bài viết đã thay đổi ở nơi khác. Hãy tải lại dữ liệu.',409);
+ let articles;try{articles=validateArticles(input.articles)}catch(e){return err(e.message)}
+ for(const img of new Set(articles.map(a=>a.image))){
+  const match=IMAGE_PATTERN.exec(img);
+  if(match&&!(await store.getMetadata('images/'+match[1]+'.'+match[2],{consistency:'strong'})))return err('Ảnh bài viết chưa được tải lên.');
+ }
+ const result=await store.setJSON(ARTICLES_KEY,articles,current.revision==='seed'?{onlyIfNew:true}:{onlyIfMatch:current.revision});
+ if(!result.modified)return err('Bài viết vừa thay đổi. Hãy tải lại dữ liệu.',409);
+ return json(await articleSnapshot(store));
 }
