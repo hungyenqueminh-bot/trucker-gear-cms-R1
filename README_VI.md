@@ -1,3 +1,7 @@
+# TRUCKER GEAR V6.1
+
+Bắt đầu với [hướng dẫn cập nhật V6.1](HUONG_DAN_V6_1.md).
+
 # TRUCKER GEAR — American Edition + CMS v5
 
 **Đang dùng TRUCKER GEAR? Hãy đọc UPGRADE_V5_VI.md trước.** Không tạo app mới hoặc đặt lại dữ liệu.

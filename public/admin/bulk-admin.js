@@ -65,6 +65,7 @@ $('bulkPreview').addEventListener('click',async()=>{
   // Review against a live snapshot. Never reuse catalog from login when it may be stale.
   await getCatalog();
   plan=buildPlan(rows,indexMedia(zip),catalog.products,{update:$('bulkUpdate').checked,youtubeId:getYoutubeId});
+  v6BulkCheck(plan,catalog.products);
   reviewed=true;
   const ready=plan.filter(p=>p.status==='ready').length,skipped=plan.filter(p=>p.status==='skip').length,errors=plan.filter(p=>p.status==='error').length;
   message('bulkMessage',ready+' hợp lệ · '+skipped+' bỏ qua · '+errors+' có lỗi. '+(ready?'Các file sẽ được giải nén và kiểm tra khi nhập.':'Hãy sửa Excel/ZIP rồi kiểm tra lại.'),!ready);

@@ -7,9 +7,10 @@
 <meta name="theme-color" content="#20211e">
 <title>Quản trị | Trucker Gear</title>
 <link rel="stylesheet" href="admin.css?v=5">
-<script src="admin.js?v=5" defer></script>
+<script src="/assets/shopping-core.js" defer></script>
+<script src="admin61.js?v=61" defer></script>
 <script src="rig-admin.js" defer></script>
-<script type="module" src="bulk-admin.js?v=5"></script>
+<script type="module" src="bulk-admin.js?v=61"></script>
 </head>
 <body>
 <header class="topbar"><a class="brand" href="../"><span class="mark">TG</span><span>TRUCKER<b>GEAR</b></span></a><a class="visit" href="../" target="_blank" rel="noopener">Mở website ↗</a><button class="secondary" id="logout" hidden>Đăng xuất</button></header>
@@ -34,7 +35,7 @@
 <button class="nav active" data-tab="products">Sản phẩm</button>
 <button class="nav" data-tab="articles">Bài viết — The Rigs</button>
 <button class="nav" data-tab="settings">Hình ảnh &amp; cài đặt</button>
-<button class="nav" id="refresh">Tải dữ liệu mới</button>
+<button class="nav" id="v61CatsOpen">Quản lý danh mục</button><button class="nav" id="v6StatsOpen">Lượt bấm trong phiên</button><button class="nav" id="refresh">Tải dữ liệu mới</button>
 <div class="side-note">Thay đổi sau khi lưu thành công sẽ hiển thị trên website.</div>
 </div>
 <div class="workspace">
@@ -75,9 +76,15 @@
 <div class="fields"><div><label for="name">Tên sản phẩm *</label><input id="name" maxlength="120" required placeholder="NOCO Boost GBX155"></div><div><label for="category">Danh mục *</label><input id="category" maxlength="50" required list="categories" placeholder="Roadside"><datalist id="categories"></datalist></div></div>
 <label for="description">Mô tả ngắn bằng tiếng Anh *</label><textarea id="description" rows="3" required maxlength="700" placeholder="Practical features and buyer considerations…"></textarea>
 <label for="details">Mô tả chi tiết sản phẩm (tiếng Anh)</label><textarea id="details" rows="6" maxlength="5000" placeholder="Features, specifications, benefits, compatibility…"></textarea><p class="hint">Tối đa 5.000 ký tự. Nếu bỏ trống, trang chi tiết sẽ dùng mô tả ngắn.</p>
-<label for="affiliate">Amazon Affiliate Link</label><input type="url" id="affiliate" maxlength="2048" placeholder="https://amzn.to/...">
+<div class="media-panel v6-fields"><h3>Thông tin nâng cao V6</h3><p class="hint">Các trường này không bắt buộc. Sản phẩm cũ vẫn hiển thị nếu chưa bổ sung.</p>
+<div class="fields"><div><label for="v61Brand">Thương hiệu</label><input id="v61Brand" maxlength="70"></div><div><label for="v61Price">Giá tham khảo USD (chỉ nhập khi có nguồn được phép sử dụng)</label><input id="v61Price" type="number" min="0" step="0.01" placeholder="Để trống nếu chưa có giá"></div></div><div class="fields"><div><label for="v6ShortTitle">Tên ngắn hiển thị trên thẻ</label><input id="v6ShortTitle" maxlength="120" placeholder="Tên đầy đủ vẫn giữ nguyên"></div><div><label for="v6Subcategory">Danh mục con</label><input id="v6Subcategory" list="v6Subcategories" maxlength="70" placeholder="Tự phân loại theo tên nếu để trống"><datalist id="v6Subcategories"></datalist></div></div>
+<label class="check"><input type="checkbox" id="v6Featured"> Featured Gear — hiển thị nổi bật trên trang chủ</label>
+<label for="v6Features">Điểm nổi bật (mỗi dòng một ý)</label><textarea id="v6Features" rows="4" maxlength="1500" placeholder="Example: Compact design"></textarea>
+<label for="v6Specs">Thông số (mỗi dòng tên: giá trị)</label><textarea id="v6Specs" rows="4" maxlength="1800" placeholder="Voltage: 12V&#10;Weight: ..."></textarea>
+<div class="fields"><div><label for="v6BestFor">Phù hợp với ai / nhu cầu nào?</label><textarea id="v6BestFor" rows="2" maxlength="500"></textarea></div><div><label for="v6Compatibility">Tương thích / lưu ý</label><textarea id="v6Compatibility" rows="2" maxlength="500"></textarea></div></div>
+</div><label for="affiliate">Amazon Affiliate Link</label><input type="url" id="affiliate" maxlength="2048" placeholder="https://amzn.to/...">
 <p class="hint">Dán liên kết đầy đủ hoặc link rút gọn từ Amazon Associates. Nếu để trống, nút sẽ mở kết quả tìm kiếm Amazon.</p>
-<label for="query">Từ khóa tìm kiếm dự phòng</label><input id="query" maxlength="200" placeholder="heavy duty truck jump starter">
+<p class="hint" id="v6Asin"></p><label for="query">Từ khóa tìm kiếm dự phòng</label><input id="query" maxlength="200" placeholder="heavy duty truck jump starter">
 <div class="media-panel">
 <div class="media-heading"><h3>Ảnh sản phẩm *</h3><span id="galleryCount">0 / 8</span></div>
 <p class="hint">Giữ chuột trên ảnh, kéo rồi thả vào vị trí muốn đổi. Ảnh ở vị trí đầu tiên sẽ là ảnh bìa.</p>
@@ -137,5 +144,6 @@
 </div>
 <div class="dialog-foot bulk-foot"><span id="bulkFooterHint" class="hint">Chưa kiểm tra dữ liệu.</span><button type="button" class="secondary" id="bulkCancel">Đóng</button><button class="primary" type="button" id="bulkImport" disabled>Nhập sản phẩm</button></div>
 </dialog>
-</body>
+<dialog id="v6Stats"><div class="dialog-head"><h2>Thống kê lượt bấm Amazon</h2><button class="close" type="button" id="v6StatsClose" aria-label="Đóng">×</button></div><div class="dialog-body"><div class="metrics"><div><span id="v6TotalClicks">0</span><small>Tổng lượt bấm phiên duyệt web</small></div></div><p class="hint">Chỉ đếm lượt bấm nút trên trang khách hàng trong phiên duyệt web này. Không phải số đơn hàng hay tiền hoa hồng thực tế.</p><div class="table-wrap"><table><thead><tr><th>Sản phẩm</th><th>Lượt bấm</th></tr></thead><tbody id="v6StatRows"></tbody></table></div></div><div class="dialog-foot"><button class="secondary" type="button" id="v6StatsDone">Đóng</button></div></dialog>
+<dialog id="v61Cats" style="width:min(760px,94vw);max-height:85vh;overflow:auto;padding:24px"><h2>Quản lý danh mục</h2><p>Thêm, đổi tên, sắp xếp. Không xóa danh mục đang có sản phẩm.</p><div id="v61CatRows"></div><button type="button" id="v61AddCat">+ Danh mục chính</button> <button type="button" id="v61SaveCats" class="primary">Lưu danh mục</button> <button type="button" id="v61CancelCats">Hủy</button><p id="v61CatError" role="alert"></p></dialog></body>
 </html>

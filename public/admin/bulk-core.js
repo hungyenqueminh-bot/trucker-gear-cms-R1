@@ -106,12 +106,12 @@ export async function readWorkbook(blob){
   if(number===1){
    if(headerFound||issues.length)fail('Tiêu đề sheet Products không hợp lệ.');
    headerFound=true;
-   for(const [col,val] of cells){if(!val)continue;if(HEADERS.includes(val)){if(headerMap.has(val))fail('Cột '+val+' bị trùng.');headerMap.set(val,col)}else fail('Cột không nhận diện được: '+val)}
+   for(const [col,val] of cells){if(!val)continue;if([...HEADERS,'price','brand','subcategory','featured'].includes(val)){if(headerMap.has(val))fail('Cột '+val+' bị trùng.');headerMap.set(val,col)}else fail('Cột không nhận diện được: '+val)}
    if(HEADERS.some(h=>!headerMap.has(h)))fail('Thiếu cột trong sheet Products. Giữ nguyên 12 tiêu đề của file mẫu.');
    continue;
   }
   if(!headerFound)fail('Tiêu đề phải ở dòng 1 của sheet Products.');
-  const data=Object.fromEntries(HEADERS.map(h=>[h,cells.get(headerMap.get(h))||'']));
+  const data=Object.fromEntries([...headerMap].map(([h,col])=>[h,cells.get(col)||'']));
   if(!Object.values(data).some(Boolean)&&!issues.length)continue;
   if(result.some(r=>r.number===number))fail('Excel có số dòng trùng nhau.');
   result.push({number,data,issues});
@@ -178,12 +178,16 @@ export function buildPlan(rows,folders,products,{update=false,youtubeId}={}){
    video=group?.videos.find(e=>normalized(e.filename)===normalized(d.video_file))||null;
    if(!video||video.length<16||video.length>15*MB)errors.push('Không tìm thấy MP4 hợp lệ (tối đa 15 MB).');
   }
+  const advanced={};
+  for(const [key,max] of [['brand',70],['subcategory',70]])if(d[key]){check(key,max);advanced[key]=d[key]}
+  if(d.price){const price=Number(d.price);if(!Number.isFinite(price)||price<0)errors.push('price: cần số USD không âm.');else advanced.price=price}
+  if(d.featured){if(!['true','false','1','0'].includes(normalized(d.featured)))errors.push('featured: TRUE hoặc FALSE.');else advanced.featured=['true','1'].includes(normalized(d.featured))}
   let status=errors.length?'error':'ready',note='';
   if(existing&&!update){status='skip';note='SKU đã tồn tại — bỏ qua.'}
   else if(nameMatch){status='skip';note='Tên đã tồn tại với SKU '+nameMatch.id+' — bỏ qua.'}
   else if(!errors.length&&type==='add'&&products.length+newCount>=MAX_CATALOG){status='error';errors.push('Đã đạt giới hạn '+MAX_CATALOG+' sản phẩm.')}
   if(status==='ready'&&type==='add')newCount++;
-  const item={id:existing?.id||d.sku,name:d.name,category:d.category,description:d.description,details:d.details,affiliateUrl:d.affiliateUrl,query:d.query,alt:d.alt,youtubeId:review,video:'',enabled};
+  const item={...existing,...advanced,id:existing?.id||d.sku,name:d.name,category:d.category,description:d.description,details:d.details,affiliateUrl:d.affiliateUrl,query:d.query,alt:d.alt,youtubeId:review,video:'',enabled};
   plan.push({number:row.number,item,type,status,note,errors,warnings,images,video,keepImages,existing});
  }
  return plan;

@@ -56,6 +56,13 @@ export function validateCatalog(data){
  const settings={trackingId,hero:imagePath(s.hero),peterbilt:imagePath(s.peterbilt),kenworth:imagePath(s.kenworth),
   youtube:url(s.youtube??'',['youtube.com','www.youtube.com','youtu.be','m.youtube.com']),
   facebook:url(s.facebook??'',['facebook.com','www.facebook.com','fb.com','m.facebook.com'])};
+ if(s.taxonomy!==undefined){
+  if(!s.taxonomy||typeof s.taxonomy!=='object'||Array.isArray(s.taxonomy))throw Error('Danh mục không hợp lệ.');
+  settings.taxonomy=Object.fromEntries(Object.entries(s.taxonomy).map(([name,subs])=>{
+   if(!Array.isArray(subs)||['__proto__','prototype','constructor','all gear'].includes(name.toLowerCase()))throw Error('Tên danh mục không hợp lệ.');
+   return [clean(name,50,true),[...new Set(subs.map(value=>clean(value,70,true)))]];
+  }));
+ }
  const ids=new Set();
  const products=data.products.map(p=>{
   if(!p||typeof p!=='object')throw Error('Sản phẩm không hợp lệ.');
@@ -70,7 +77,16 @@ export function validateCatalog(data){
   const gallery=images.map(imagePath);
   const video=validVideoPath(p.video??''),youtubeId=reviewId(p.youtubeId);
   if(video&&youtubeId)throw Error('Chỉ chọn một video review.');
-  return {id,name,category,description:clean(p.description,700,true),details:clean(p.details??'',5000),query:clean(p.query??'',200)||name,
+  const extra={};
+  for(const [key,max] of Object.entries({brand:70,subcategory:70,shortTitle:120,keyFeatures:1500,specs:1800,bestFor:500,compatibility:500,createdAt:64})){
+   if(p[key]!==undefined)extra[key]=clean(p[key],max);
+  }
+  if(p.featured!==undefined)extra.featured=p.featured===true;
+  if(p.price!=null&&p.price!==''){
+   if(typeof p.price!=='number'||!Number.isFinite(p.price)||p.price<0)throw Error('Giá USD không hợp lệ.');
+   extra.price=p.price;
+  }
+  return {...extra,id,name,category,description:clean(p.description,700,true),details:clean(p.details??'',5000),query:clean(p.query??'',200)||name,
    affiliateUrl:url(p.affiliateUrl??'',['amazon.com','www.amazon.com','amzn.to','a.co']),
    image:gallery[0],images:gallery,video,youtubeId,alt:clean(p.alt??'',200)||name,enabled:p.enabled!==false};
  });

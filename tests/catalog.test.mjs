@@ -109,3 +109,22 @@ test('authenticated chunk upload, finalize, attach video, range streaming, missi
  assert.equal((await videoHandler(make(video,'GET',{Range:'bytes=99999999-'}),store,fileId)).status,416);
  assert.equal((await videoUploadHandler(make('/api/video-upload?id='+id+'&size='+(VIDEO_MAX+1)+'&part=0','POST',auth),store,pwd)).status,413);
 });
+
+test('V6.1 upgrades the stored V5 catalog in place and preserves all other products',async()=>{
+ const store=new MemoryStore();
+ const original=validateCatalog(seed);
+ await store.setJSON('catalog',original);
+ const snapshot=await (await get(store,true)).json();
+ const next=structuredClone(snapshot.catalog);
+ next.settings.taxonomy={Roadside:['Jump Starters','Battery Chargers']};
+ Object.assign(next.products[0],{brand:'Example',subcategory:'Battery Chargers',price:49.9,featured:true});
+ const result=await put(store,snapshot.revision,next);
+ assert.equal(result.status,200);
+ const saved=(await result.json()).catalog;
+ assert.deepEqual(saved.products.slice(1),original.products.slice(1));
+ assert.deepEqual(saved.products[0],next.products[0]);
+ const storefront=await (await get(store)).json();
+ assert.equal(storefront.products[0].price,49.9);
+ assert.deepEqual(storefront.settings.taxonomy,next.settings.taxonomy);
+ assert.equal((await put(store,snapshot.revision,original)).status,409);
+});
