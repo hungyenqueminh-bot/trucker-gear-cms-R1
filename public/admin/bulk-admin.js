@@ -101,6 +101,7 @@ $('bulkImport').addEventListener('click',async()=>{
  lock(true);reviewed=false;imported=0;message('bulkMessage');progress(0,'Chuẩn bị tải ảnh…');
  let active=null,batch=[];
  try{
+  await api('/api/admin-session',{method:'POST'});
   // Small, individually committed batches keep function payload and validation work bounded.
   for(let offset=0;offset<ready.length;offset+=5){
    batch=ready.slice(offset,offset+5);const items=[];

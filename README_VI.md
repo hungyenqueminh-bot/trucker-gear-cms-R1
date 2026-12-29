@@ -1,3 +1,6 @@
+## Phiên quản trị V6.1.3
+Đăng nhập một lần trên cùng tên miền. Phiên có hiệu lực 1 giờ và được gia hạn trước mỗi lần bắt đầu nhập hàng loạt. Mở lại trang sẽ khôi phục phiên còn hạn. Giữ tab mở cho tới khi nhập xong vì file đang tải thuộc tab hiện tại. Đăng xuất thu hồi phiên. Khi có lỗi API, Admin hiển thị đường dẫn và mã HTTP để tra cứu. Cập nhật bằng cách đưa toàn bộ mã nguồn vào repo hiện tại rồi chờ deploy Published.
+
 # TRUCKER GEAR V6.1
 
 Bắt đầu với [hướng dẫn cập nhật V6.1](HUONG_DAN_V6_1.md).

@@ -37,7 +37,7 @@ function v6BulkCheck(plan,products){
 
 'use strict';
 const $=id=>document.getElementById(id);
-let password='',catalog=null,revision='',busy=false,editingId=null,previewUrls=new Map(),settingsDirty=false;
+let catalog=null,revision='',busy=false,editingId=null,previewUrls=new Map(),settingsDirty=false;
 const imageKeys=['hero','peterbilt','kenworth'];
 const editor=$('editor');
 let gallery=[],galleryUrls=[],uploadedVideo='',galleryDrag=null;
@@ -65,10 +65,10 @@ function preview(inputId,previewId,fallback){
 function releasePreviews(){for(const u of previewUrls.values())URL.revokeObjectURL(u);previewUrls.clear()}
 async function api(path,options={}){
  const headers=new Headers(options.headers||{});
- headers.set('Authorization','Bearer '+password);
- const response=await fetch(path,{...options,headers,cache:'no-store'});
- let body;try{body=await response.json()}catch{throw Error('API chưa hoạt động. Kiểm tra Netlify Functions và gói triển khai.')}
- if(!response.ok){const err=Error(body.error||'Không thể kết nối máy chủ.');err.status=response.status;throw err}
+ headers.set('X-TruckerGear-Admin','1');
+ let response;try{response=await fetch(path,{...options,headers,credentials:'same-origin',cache:'no-store'})}catch{throw Error('Mất kết nối khi gọi '+path.split('?')[0]+'. Kiểm tra mạng rồi kiểm tra lại dữ liệu.')}
+ let body;try{body=await response.json()}catch{throw Error(path.split('?')[0]+' trả về HTTP '+response.status+' và phản hồi không phải JSON. Mã yêu cầu: '+(response.headers.get('x-nf-request-id')||'không có'))}
+ if(!response.ok){const err=Error(path.split('?')[0]+' (HTTP '+response.status+'): '+(body.error||'Lỗi máy chủ.'));err.status=response.status;throw err}
  return body;
 }
 async function getCatalog(){
@@ -81,10 +81,14 @@ async function save(next){
 function showDashboard(show){
  $('loginView').hidden=show;$('dashboard').hidden=!show;$('logout').hidden=!show;
 }
-function logout(){
+async function logout(){
  if(busy)return;
  if(settingsDirty&&!confirm('Cài đặt chưa lưu. Bạn vẫn muốn đăng xuất?'))return;
- password='';catalog=null;revision='';settingsDirty=false;resetRigArticles();releasePreviews();$('password').value='';$('productRows').replaceChildren();$('settingsForm').reset();
+ setBusy(true);
+ try{await api('/api/admin-session',{method:'DELETE'})}
+ catch(err){message('notice',err.message,true);return}
+ finally{setBusy(false)}
+ catalog=null;revision='';settingsDirty=false;resetRigArticles();releasePreviews();$('password').value='';$('productRows').replaceChildren();$('settingsForm').reset();
  for(const k of imageKeys)$(k+'Preview').removeAttribute('src');
  message('loginError');message('notice');showDashboard(false);
 }
@@ -93,9 +97,9 @@ $('loginForm').addEventListener('submit',async e=>{
  e.preventDefault();if(busy)return;
  const value=$('password').value;
  if(!/^[!-~]{8,24}$/.test(value)){message('loginError','Mật khẩu cần 8–24 ký tự ASCII, không có khoảng trắng.',true);return}
- setBusy(true);message('loginError');password=value;$('loginBtn').textContent='Đang đăng nhập…';
- try{await getCatalog();$('password').value='';showDashboard(true);switchTab('products');message('notice','Đã đăng nhập. Đã tải dữ liệu sản phẩm.')}
- catch(err){password='';message('loginError',err.message,true)}
+ setBusy(true);message('loginError');$('loginBtn').textContent='Đang đăng nhập…';
+ try{await api('/api/admin-session',{method:'POST',headers:{Authorization:'Bearer '+value}});$('password').value='';await getCatalog();showDashboard(true);switchTab('products');message('notice','Đã đăng nhập. Đã tải dữ liệu sản phẩm.')}
+ catch(err){message('loginError',err.message,true)}
  finally{$('loginBtn').textContent='Đăng nhập';setBusy(false)}
 });
 $('logout').addEventListener('click',logout);
@@ -405,3 +409,12 @@ $('v61CatsOpen').onclick=()=>{if(busy||!catalog)return;catProducts=structuredClo
 $('v61AddCat').onclick=()=>{const n=prompt('Tên danh mục chính')?.trim();if(n&&n.length<=50&&!catDraft.some(c=>c.name.toLowerCase()===n.toLowerCase())){catDraft.push({name:n,subs:[]});catRender()}};
 $('v61CancelCats').onclick=()=>catDialog.close();$('v61SaveCats').onclick=async()=>{if(busy)return;setBusy(true);try{const next=structuredClone(catalog);next.products=catProducts;next.settings.taxonomy=Object.fromEntries(catDraft.map(c=>[c.name,c.subs]));await save(next);catDialog.close()}catch(e){$('v61CatError').textContent=e.message}finally{setBusy(false)}};
 
+
+document.addEventListener('DOMContentLoaded',async()=>{
+ setBusy(true);
+ try{
+  await api('/api/admin-session');
+  await getCatalog();showDashboard(true);switchTab('products');
+ }catch(error){if(error.status!==401)message('loginError',error.message,true)}
+ finally{setBusy(false)}
+});

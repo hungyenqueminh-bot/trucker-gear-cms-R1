@@ -27,7 +27,7 @@ export function json(data,status=200){return new Response(JSON.stringify(data),{
 const err=(message,status=400)=>json({error:message},status);
 function fingerprint(s){return createHash('sha256').update(s).digest()}
 function passwordReady(password){return typeof password==='string' && /^[!-~]{8,24}$/.test(password)}
-function authorize(req,password){
+export function authorize(req,password){
  if(!passwordReady(password))return err('Quản trị chưa được cấu hình. Đặt ADMIN_PASSWORD (8–24 ký tự ASCII, không có khoảng trắng) trong Netlify.',503);
  const token=req.headers.get('authorization')||'';
  if(!token.startsWith('Bearer ') || token.length>31 || !timingSafeEqual(fingerprint(token.slice(7)),fingerprint(password)))return err('Mật khẩu không đúng hoặc phiên đăng nhập đã kết thúc.',401);
